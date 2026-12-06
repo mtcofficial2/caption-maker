@@ -397,23 +397,26 @@ canvas {
     <div class="field">
       <label id="templateLabel">Template</label>
       <div class="templates" id="templateList" role="listbox" aria-labelledby="templateLabel"></div>
-      <div class="template-save">
-        <input id="templateName" type="text" maxlength="40" autocomplete="off" placeholder="Template name" aria-label="New template name">
-        <button type="button" class="ghost" id="saveTemplate">Save template</button>
-      </div>
-      <p class="hint" id="templateNote">A template keeps its publication and footer. Changing the boxes does not change it.</p>
     </div>
     <div class="field">
       <label for="brand">Publication</label>
       <input id="brand" type="text" autocomplete="off" spellcheck="false" value="CHAMELEON NEWS">
     </div>
     <div class="field">
-      <label for="headlineInput">Headline</label>
-      <textarea id="headlineInput">Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten</textarea>
-    </div>
-    <div class="field">
       <label for="footerInput">Footer</label>
       <input id="footerInput" type="text" autocomplete="off" value="Read the full story on Chameleon News">
+    </div>
+    <div class="field">
+      <div class="template-save">
+        <input id="templateName" type="text" maxlength="40" autocomplete="off" placeholder="Template name" aria-label="Template name">
+        <button type="button" class="ghost" id="saveTemplate">Save template</button>
+      </div>
+      <p class="hint" id="templateNote">Set the publication and footer, then save. Next time you open this page, they stay filled and you only type a headline.</p>
+    </div>
+    <div class="field">
+      <label for="headlineInput">Headline</label>
+      <textarea id="headlineInput" placeholder="Type the new headline"></textarea>
+      <p class="hint">This is the only line that changes for each caption.</p>
     </div>
 
     <p class="group">Appearance</p>
@@ -490,14 +493,12 @@ canvas {
 const SANS = '"Segoe UI", system-ui, sans-serif';
 const SERIF = 'Georgia, "Palatino Linotype", "Times New Roman", serif';
 const TEMPLATE_KEY = 'chameleon-caption-templates-v1';
+const ACTIVE_KEY = 'chameleon-caption-active-v1';
 const PERMANENT_TEMPLATES = [
-  { id: 'chameleon-news', name: 'Chameleon News', brand: 'CHAMELEON NEWS', footer: 'Read the full story on Chameleon News', color: '#0750ad' },
-  { id: 'chameleon-watch', name: 'Chameleon Watch', brand: 'CHAMELEON NEWS', footer: 'Watch the full story on Chameleon News', color: '#0750ad' },
-  { id: 'chameleon-follow', name: 'Chameleon Follow', brand: 'CHAMELEON NEWS', footer: 'Follow Chameleon News', color: '#0750ad' }
+  { id: 'chameleon-news', name: 'Chameleon News', brand: 'CHAMELEON NEWS', footer: 'Read the full story on Chameleon News', color: '#0750ad' }
 ];
 const DEFAULTS = {
   brand: PERMANENT_TEMPLATES[0].brand,
-  headline: 'Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten',
   footer: PERMANENT_TEMPLATES[0].footer,
   color: PERMANENT_TEMPLATES[0].color,
   size: 46,
@@ -577,7 +578,7 @@ function paintTemplates() {
     } else {
       const lock = document.createElement('span');
       lock.className = 'template-lock';
-      lock.textContent = 'Permanent';
+      lock.textContent = 'Starter';
       row.append(lock);
     }
     list.append(row);
@@ -588,6 +589,26 @@ function storeSavedTemplates(items) {
   localStorage.setItem(TEMPLATE_KEY, JSON.stringify(items.map(item => ({
     id: item.id, name: item.name, brand: item.brand, footer: item.footer, color: item.color
   }))));
+}
+
+function rememberActive(id) {
+  try { localStorage.setItem(ACTIVE_KEY, id); } catch (err) { /* this browser is not storing the choice */ }
+}
+
+function activeTemplate() {
+  let id = '';
+  try { id = localStorage.getItem(ACTIVE_KEY) || ''; } catch (err) { id = ''; }
+  const saved = loadSavedTemplates();
+  return allTemplates().find(item => item.id === id) || saved[saved.length - 1] || PERMANENT_TEMPLATES[0];
+}
+
+function applyTemplate(template) {
+  $('brand').value = template.brand;
+  $('footerInput').value = template.footer;
+  $('blueColor').value = template.color;
+  $('hex').value = template.color.toUpperCase();
+  $('templateName').value = template.saved ? template.name : '';
+  rememberActive(template.id);
 }
 
 function normalizeHex(value) {
@@ -864,9 +885,14 @@ $('presetWide').addEventListener('click', () => { $('captionWidth').value = PRES
 $('templateList').addEventListener('click', event => {
   const remove = event.target.closest('[data-remove-id]');
   if (remove) {
-    storeSavedTemplates(loadSavedTemplates().filter(item => item.id !== remove.dataset.removeId));
+    const removedId = remove.dataset.removeId;
+    storeSavedTemplates(loadSavedTemplates().filter(item => item.id !== removedId));
+    let activeId = '';
+    try { activeId = localStorage.getItem(ACTIVE_KEY) || ''; } catch (err) { activeId = ''; }
+    if (activeId === removedId) rememberActive(PERMANENT_TEMPLATES[0].id);
+    applyTemplate(activeTemplate());
     paintTemplates();
-    $('templateNote').textContent = 'The saved template was removed. Permanent templates stay.';
+    $('templateNote').textContent = 'That template was removed. Choose another, or save the publication and footer again.';
     render();
     return;
   }
@@ -874,54 +900,46 @@ $('templateList').addEventListener('click', event => {
   if (!button) return;
   const template = allTemplates().find(item => item.id === button.dataset.templateId);
   if (!template) return;
-  $('brand').value = template.brand;
-  $('footerInput').value = template.footer;
-  $('blueColor').value = template.color;
-  $('hex').value = template.color.toUpperCase();
-  $('templateNote').textContent = 'Publication and footer restored from “' + template.name + '”. The template itself was not changed.';
+  applyTemplate(template);
+  $('templateNote').textContent = '“' + template.name + '” is selected. Change only the headline for this caption.';
   render();
 });
 $('saveTemplate').addEventListener('click', () => {
-  const name = $('templateName').value.trim();
-  if (!name) {
-    $('templateNote').textContent = 'Give the template a name before saving.';
-    return;
-  }
-  if (PERMANENT_TEMPLATES.some(item => item.name.toLowerCase() === name.toLowerCase())) {
-    $('templateNote').textContent = '“' + name + '” is permanent. Its publication and footer were left as they are.';
-    return;
-  }
-  if (loadSavedTemplates().some(item => item.name.toLowerCase() === name.toLowerCase())) {
-    $('templateNote').textContent = '“' + name + '” is already saved. The earlier publication and footer were kept.';
-    return;
-  }
   const state = readState();
+  const name = ($('templateName').value.trim() || state.brand || 'My template').slice(0, 40);
+  const saved = loadSavedTemplates();
+  const existing = saved.find(item => item.name.toLowerCase() === name.toLowerCase());
+  const record = {
+    id: existing ? existing.id : 'saved-' + Date.now().toString(36),
+    name,
+    brand: state.brand.slice(0, 80),
+    footer: state.footer.slice(0, 140),
+    color: state.color
+  };
+  const next = existing
+    ? saved.map(item => item.id === existing.id ? record : item)
+    : saved.concat(record).slice(-24);
   try {
-    storeSavedTemplates(loadSavedTemplates().concat({
-      id: 'saved-' + Date.now().toString(36),
-      name: name.slice(0, 40),
-      brand: state.brand.slice(0, 80),
-      footer: state.footer.slice(0, 140),
-      color: state.color
-    }).slice(-24));
+    storeSavedTemplates(next);
+    rememberActive(record.id);
   } catch (err) {
-    $('templateNote').textContent = 'This browser could not store the template. The permanent ones are still here.';
+    $('templateNote').textContent = 'This browser could not store the template.';
     return;
   }
-  $('templateName').value = '';
+  $('templateName').value = name;
   paintTemplates();
-  $('templateNote').textContent = '“' + name + '” is saved on this browser. Later edits will not change it.';
+  $('templateNote').textContent = existing
+    ? '“' + name + '” is updated. Next time, only the headline is empty.'
+    : '“' + name + '” is saved. Next time you open this page, only type a new headline.';
   render();
 });
 $('reset').addEventListener('click', () => {
-  $('brand').value = DEFAULTS.brand;
-  $('headlineInput').value = DEFAULTS.headline;
-  $('footerInput').value = DEFAULTS.footer;
-  $('blueColor').value = DEFAULTS.color;
-  $('hex').value = DEFAULTS.color.toUpperCase();
+  applyTemplate(activeTemplate());
+  $('headlineInput').value = '';
   $('headlineSize').value = DEFAULTS.size;
   $('captionWidth').value = DEFAULTS.width;
   $('corner').value = DEFAULTS.radius;
+  $('templateNote').textContent = 'Headline cleared. The publication and footer are still from your template.';
   render();
 });
 $('clear').addEventListener('click', () => {
@@ -937,7 +955,13 @@ $('download').addEventListener('click', () => {
 });
 
 paintTemplates();
+applyTemplate(activeTemplate());
+$('headlineInput').value = '';
+if (activeTemplate().saved) {
+  $('templateNote').textContent = 'Publication and footer are ready from “' + activeTemplate().name + '”. Type a new headline.';
+}
 render();
+if (window.matchMedia('(min-width: 861px)').matches) $('headlineInput').focus();
 </script>
 </body>
 </html>
