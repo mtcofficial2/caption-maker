@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0750ad">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chameleon">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Chameleon Caption Maker</title>
 <style>
 :root {
@@ -68,6 +76,7 @@ header {
 }
 h1 { margin: 0; font-size: 16px; letter-spacing: -0.02em; font-weight: 700; }
 .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
 .pill {
   margin: 0;
   padding: 6px 10px;
@@ -79,6 +88,17 @@ h1 { margin: 0; font-size: 16px; letter-spacing: -0.02em; font-weight: 700; }
   letter-spacing: .01em;
   white-space: nowrap;
 }
+button.install {
+  border: 0;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+button.install:hover { background: #064594; }
+button.install:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 main {
   max-width: 1140px;
@@ -366,7 +386,7 @@ canvas {
 }
 @media (max-width: 860px) {
   header { padding: 14px 16px; }
-  .pill { display: none; }
+  p.pill { display: none; }
   main { grid-template-columns: 1fr; padding: 12px; }
   .stage { order: -1; }
   .checker { padding: 18px 12px; }
@@ -388,7 +408,10 @@ canvas {
       <p>Headline card for video</p>
     </div>
   </div>
-  <p class="pill">PNG · transparent</p>
+  <div class="header-actions">
+    <button type="button" class="pill install" id="install" hidden>Install app</button>
+    <p class="pill">PNG · transparent</p>
+  </div>
 </header>
 <main>
   <section class="panel controls" aria-label="Caption settings">
@@ -953,6 +976,26 @@ $('download').addEventListener('click', () => {
   link.href = canvas.toDataURL('image/png');
   link.click();
 });
+
+const installButton = $('install');
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+installButton.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installButton.hidden = true;
+});
+window.addEventListener('appinstalled', () => { installButton.hidden = true; });
+if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) installButton.hidden = true;
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
 
 paintTemplates();
 applyTemplate(activeTemplate());
