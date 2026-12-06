@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chameleon News Caption Maker</title>
+<style>
+:root{--blue:#0750ad;--deep:#063f91;--ink:#111;--bg:#f2f4f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:#161616}
+header{background:#082e68;color:#fff;padding:16px 18px}
+header h1{font-size:19px;margin:0 0 4px}
+header p{font-size:12px;margin:0;color:#dbe8ff}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(280px,370px) 1fr;gap:18px}
+.panel,.preview-panel{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 12px #14213d12}
+h2{font-size:15px;margin:0 0 14px}
+.field{margin-bottom:13px}
+label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#303744}
+input[type=text],textarea,select{width:100%;border:1px solid #ccd2dc;border-radius:8px;padding:10px;font:14px Arial;background:#fff}
+textarea{min-height:95px;resize:vertical;line-height:1.35}
+input[type=file]{width:100%;font-size:12px}
+input[type=color]{width:44px;height:34px;padding:2px;border:1px solid #ccd2dc;border-radius:7px;background:white}
+input[type=range]{width:100%}
+.small{font-size:11px;color:#687386;margin-top:5px}
+.inline{display:flex;gap:10px;align-items:center}
+.inline>*{flex:1}
+button{border:0;border-radius:9px;padding:12px 14px;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:#fff;width:100%;font-size:14px}
+.secondary{background:#e9eef7;color:#163b70}
+.actions{display:flex;gap:9px;margin-top:14px}
+.actions button{flex:1}
+.preview-panel{min-width:0}
+.preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+.preview-head h2{margin:0}
+#stage{width:100%;max-width:620px;margin:0 auto;background:#222;aspect-ratio:9/16;position:relative;overflow:hidden;border-radius:8px}
+#photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#ddd;padding:25px;background:linear-gradient(145deg,#555,#222);font-size:18px}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.22),transparent 42%,rgba(0,0,0,.2))}
+#caption{position:absolute;top:5%;left:9%;width:82%;border-radius:12px;overflow:hidden;box-shadow:0 5px 20px #0004}
+#masthead{background:var(--blue);color:#fff;text-align:center;padding:12px 8px;font-family:Georgia,serif;font-size:clamp(19px,4vw,31px);letter-spacing:-1px}
+#headline{background:#fff;color:#111;padding:14px 15px;font-size:clamp(16px,3.2vw,26px);font-weight:800;line-height:1.12;white-space:pre-wrap;overflow-wrap:anywhere}
+#footer{background:var(--blue);color:#fff;text-align:center;padding:9px 8px;font-size:clamp(11px,2.1vw,17px);line-height:1.2}
+#tagline{position:absolute;bottom:3%;left:5%;right:5%;text-align:center;color:#fff;font-size:11px;text-shadow:0 1px 4px #000}
+@media(max-width:780px){main{grid-template-columns:1fr;padding:10px}.preview-panel{order:-1}.panel{padding:14px}#stage{max-width:380px}}
+</style>
+</head>
+<body>
+<header><h1>Chameleon News Caption Maker</h1><p>Build a reusable blue-and-white news-style caption. Add a photo, type your headline, then export.</p></header>
+<main>
+<section class="panel">
+<h2>1. Enter your caption details</h2>
+<div class="field"><label for="brand">Masthead / publication name</label><input id="brand" type="text" value="CHAMELEON NEWS"></div>
+<div class="field"><label for="headlineInput">Main headline</label><textarea id="headlineInput">Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten</textarea></div>
+<div class="field"><label for="footerInput">Blue footer line</label><input id="footerInput" type="text" value="Read the full story on Chameleon News"></div>
+<div class="field"><label for="photoInput">Background photo</label><input id="photoInput" type="file" accept="image/*"><div class="small">Choose a photo from your phone or computer.</div></div>
+<div class="field"><label for="aspect">Canvas size</label><select id="aspect"><option value="9/16">Vertical 9:16 (TikTok / Reels)</option><option value="4/5">Portrait 4:5</option><option value="3/4">Portrait 3:4</option><option value="1/1">Square 1:1</option><option value="16/9">Landscape 16:9</option></select></div>
+<div class="field"><label for="headlineSize">Headline text size <span id="sizeValue">26</span></label><input id="headlineSize" type="range" min="16" max="42" value="26"></div>
+<div class="field"><label for="captionWidth">Caption width <span id="widthValue">82</span>%</label><input id="captionWidth" type="range" min="60" max="94" value="82"></div>
+<div class="field"><label for="captionTop">Caption vertical position <span id="topValue">5</span>%</label><input id="captionTop" type="range" min="2" max="45" value="5"></div>
+<div class="field"><label>Blue colour</label><div class="inline"><input id="blueColor" type="color" value="#0750ad"><span class="small">Change the masthead and footer colour.</span></div></div>
+<div class="field"><label for="fit">Photo display</label><select id="fit"><option value="cover">Fill frame (crop edges)</option><option value="contain">Show full photo (may leave space)</option></select></div>
+<div class="actions"><button class="secondary" id="reset">Reset</button><button class="secondary" id="clearPhoto">Remove photo</button></div>
+<div style="margin-top:12px"><button class="primary" id="download">Download caption as PNG</button></div>
+<p class="small">Tip: For best results, use a clear photo and keep the headline short enough to read on a phone. This is an independent template maker, not an official news publication.</p>
+</section>
+<section class="preview-panel">
+<div class="preview-head"><h2>2. Live preview</h2><span class="small">Updates as you type</span></div>
+<div id="stage">
+<img id="photo" alt="">
+<div id="placeholder">Your selected photo will appear here</div>
+<div id="shade"></div>
+<div id="caption">
+<div id="masthead">CHAMELEON NEWS</div>
+<div id="headline">Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten</div>
+<div id="footer">Read the full story on Chameleon News</div>
+</div>
+<div id="tagline">NEWS-STYLE GRAPHIC • Verify claims before sharing</div>
+</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage'), photo=$('photo'), placeholder=$('placeholder');
+function update(){
+ $('masthead').textContent=$('brand').value || 'NEWS';
+ $('headline').textContent=$('headlineInput').value || 'Your headline goes here';
+ $('footer').textContent=$('footerInput').value || '';
+ $('masthead').style.background=$('blueColor').value;
+ $('footer').style.background=$('blueColor').value;
+ $('headline').style.fontSize=$('headlineSize').value+'px';
+ $('caption').style.width=$('captionWidth').value+'%';
+ $('caption').style.left=((100-Number($('captionWidth').value))/2)+'%';
+ $('caption').style.top=$('captionTop').value+'%';
+ $('photo').style.objectFit=$('fit').value;
+ $('sizeValue').textContent=$('headlineSize').value;
+ $('widthValue').textContent=$('captionWidth').value;
+ $('topValue').textContent=$('captionTop').value;
+ stage.style.aspectRatio=$('aspect').value;
+}
+['brand','headlineInput','footerInput','headlineSize','captionWidth','captionTop','blueColor','fit','aspect'].forEach(id=>$(id).addEventListener('input',update));
+$('photoInput').addEventListener('change',e=>{
+ const file=e.target.files&&e.target.files[0]; if(!file)return;
+ if(!file.type.startsWith('image/')){alert('Please choose an image file.');return;}
+ const url=URL.createObjectURL(file); photo.src=url; photo.style.display='block'; placeholder.style.display='none';
+});
+$('clearPhoto').onclick=()=>{photo.removeAttribute('src');photo.style.display='none';placeholder.style.display='flex';$('photoInput').value='';};
+$('reset').onclick=()=>{
+ $('brand').value='CHAMELEON NEWS';
+ $('headlineInput').value='Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten';
+ $('footerInput').value='Read the full story on Chameleon News';
+ $('headlineSize').value=26;$('captionWidth').value=82;$('captionTop').value=5;
+ $('blueColor').value='#0750ad';$('fit').value='cover';$('aspect').value='9/16';
+ update();
+};
+$('download').onclick=async()=>{
+ const w=1080, ratio=$('aspect').value.split('/').map(Number), h=Math.round(w*ratio[1]/ratio[0]);
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#242424';ctx.fillRect(0,0,w,h);
+ if(photo.src){
+  try{
+   await new Promise((resolve,reject)=>{if(photo.complete&&photo.naturalWidth)resolve();else{photo.onload=resolve;photo.onerror=reject;}});
+   const iw=photo.naturalWidth,ih=photo.naturalHeight,scale=$('fit').value==='cover'?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih);
+   const dw=iw*scale,dh=ih*scale;ctx.drawImage(photo,(w-dw)/2,(h-dh)/2,dw,dh);
+  }catch(e){alert('Could not load that photo. Please choose it again.');return;}
+ }else{
+  const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#555');g.addColorStop(1,'#202020');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ }
+ const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,'rgba(0,0,0,.18)');shade.addColorStop(.55,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.2)');ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+ const left=w*(100-Number($('captionWidth').value))/200, cw=w*Number($('captionWidth').value)/100, top=h*Number($('captionTop').value)/100;
+ const pad=cw*.035, mastH=Math.max(78,h*.055), footH=Math.max(58,h*.045);
+ const fontPx=Number($('headlineSize').value)*(w/380);
+ const headline=$('headlineInput').value||'Your headline goes here';
+ ctx.font=`800 ${fontPx}px Arial`;const words=headline.split(/\s+/);const lines=[];let line='';
+ for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>cw-pad*2&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
+ const lineH=fontPx*1.12, headH=Math.max(105,lines.length*lineH+pad*1.7), totalH=mastH+headH+footH, radius=20;
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=24;ctx.shadowOffsetY=8;
+ ctx.beginPath();ctx.roundRect(left,top,cw,totalH,radius);ctx.fillStyle=$('blueColor').value;ctx.fill();ctx.restore();
+ ctx.save();ctx.beginPath();ctx.roundRect(left,top,cw,totalH,radius);ctx.clip();
+ ctx.fillStyle=$('blueColor').value;ctx.fillRect(left,top,cw,mastH);
+ ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`bold ${Math.max(42,mastH*.52)}px Georgia`;ctx.fillText($('brand').value||'NEWS',left+cw/2,top+mastH/2,cw-pad*2);
+ ctx.fillStyle='#fff';ctx.fillRect(left,top+mastH,cw,headH);
+ ctx.fillStyle='#111';ctx.textAlign='left';ctx.textBaseline='top';ctx.font=`800 ${fontPx}px Arial`;
+ let y=top+mastH+pad*.8;for(const ln of lines){ctx.fillText(ln,left+pad,y,cw-pad*2);y+=lineH;}
+ ctx.fillStyle=$('blueColor').value;ctx.fillRect(left,top+mastH+headH,cw,footH);
+ ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(25,footH*.42)}px Arial`;ctx.fillText($('footerInput').value||'',left+cw/2,top+mastH+headH+footH/2,cw-pad*2);
+ ctx.restore();
+ ctx.fillStyle='rgba(255,255,255,.9)';ctx.textAlign='center';ctx.font=`${Math.max(18,w*.014)}px Arial`;ctx.fillText('NEWS-STYLE GRAPHIC • Verify claims before sharing',w/2,h*.975);
+ const a=document.createElement('a');a.download='chameleon-news-caption.png';a.href=canvas.toDataURL('image/png');a.click();
+};
+update();
+</script>
+</body>
+</html>
