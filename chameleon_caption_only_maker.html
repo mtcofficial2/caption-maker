@@ -26,6 +26,7 @@
 html, body { margin: 0; }
 body {
   min-height: 100vh;
+  padding-bottom: 88px;
   color: var(--ink);
   font-family: var(--sans);
   font-size: 14.5px;
@@ -308,18 +309,24 @@ button.ghost {
 }
 button.ghost:hover { background: #f7f4ee; }
 button.primary {
-  width: 100%;
-  margin-top: 8px;
   border: 0;
   background: var(--accent);
   color: var(--accent-ink);
-  padding: 12px 14px;
+  padding: 12px 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+#download {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 5;
+  min-width: 168px;
+  box-shadow: 0 12px 28px rgba(7, 80, 173, .32);
 }
 button.primary:hover { background: #064594; }
 button.primary:focus-visible, button.ghost:focus-visible {
@@ -364,6 +371,11 @@ canvas {
   .stage { order: -1; }
   .checker { padding: 18px 12px; }
   .preview-note { flex-direction: column; align-items: flex-start; gap: 4px; }
+  #download {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
 }
 </style>
 </head>
@@ -452,13 +464,6 @@ canvas {
         <button type="button" class="ghost" id="reset">Reset</button>
         <button type="button" class="ghost" id="clear">Clear headline</button>
       </div>
-      <button type="button" class="primary" id="download">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M8 1.75v7.6M4.7 6.9 8 10.2l3.3-3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M2.75 13.25h10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        Download PNG
-      </button>
       <p class="hint">The file is only the card. Corners and the area outside them stay transparent, ready to place over video.</p>
     </div>
   </section>
@@ -474,6 +479,13 @@ canvas {
     <p class="preview-note"><span>Checkerboard is empty space. It is not in the file.</span><span>Matches the download</span></p>
   </section>
 </main>
+<button type="button" class="primary" id="download">
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 1.75v7.6M4.7 6.9 8 10.2l3.3-3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M2.75 13.25h10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+  </svg>
+  Download PNG
+</button>
 <script>
 const SANS = '"Segoe UI", system-ui, sans-serif';
 const SERIF = 'Georgia, "Palatino Linotype", "Times New Roman", serif';
