@@ -245,6 +245,53 @@ input[type=range]::-moz-range-thumb {
 }
 .segment button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+.templates { display: flex; flex-direction: column; gap: 8px; }
+.template-row { display: flex; align-items: center; gap: 8px; }
+.template {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.template[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(7, 80, 173, .12);
+}
+.template:focus-visible, .template-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.template-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(28, 25, 22, .18); }
+.template-copy { min-width: 0; }
+.template-name { display: block; font-size: 13.5px; font-weight: 700; }
+.template-meta { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.template-lock {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #8a8175;
+}
+.template-remove {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px;
+}
+.template-save { display: flex; gap: 8px; margin-top: 8px; }
+.template-save input { margin-top: 0; }
+.template-save .ghost { flex: none; white-space: nowrap; }
+.field .hint { margin-top: 8px; }
+
 .actions {
   margin-top: 18px;
   padding-top: 16px;
@@ -336,6 +383,15 @@ canvas {
     <h2>Caption</h2>
     <p class="group">Copy</p>
     <div class="field">
+      <label id="templateLabel">Template</label>
+      <div class="templates" id="templateList" role="listbox" aria-labelledby="templateLabel"></div>
+      <div class="template-save">
+        <input id="templateName" type="text" maxlength="40" autocomplete="off" placeholder="Template name" aria-label="New template name">
+        <button type="button" class="ghost" id="saveTemplate">Save template</button>
+      </div>
+      <p class="hint" id="templateNote">A template keeps its publication and footer. Changing the boxes does not change it.</p>
+    </div>
+    <div class="field">
       <label for="brand">Publication</label>
       <input id="brand" type="text" autocomplete="off" spellcheck="false" value="CHAMELEON NEWS">
     </div>
@@ -394,7 +450,7 @@ canvas {
     <div class="actions">
       <div class="row">
         <button type="button" class="ghost" id="reset">Reset</button>
-        <button type="button" class="ghost" id="clear">Clear text</button>
+        <button type="button" class="ghost" id="clear">Clear headline</button>
       </div>
       <button type="button" class="primary" id="download">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -421,11 +477,17 @@ canvas {
 <script>
 const SANS = '"Segoe UI", system-ui, sans-serif';
 const SERIF = 'Georgia, "Palatino Linotype", "Times New Roman", serif';
+const TEMPLATE_KEY = 'chameleon-caption-templates-v1';
+const PERMANENT_TEMPLATES = [
+  { id: 'chameleon-news', name: 'Chameleon News', brand: 'CHAMELEON NEWS', footer: 'Read the full story on Chameleon News', color: '#0750ad' },
+  { id: 'chameleon-watch', name: 'Chameleon Watch', brand: 'CHAMELEON NEWS', footer: 'Watch the full story on Chameleon News', color: '#0750ad' },
+  { id: 'chameleon-follow', name: 'Chameleon Follow', brand: 'CHAMELEON NEWS', footer: 'Follow Chameleon News', color: '#0750ad' }
+];
 const DEFAULTS = {
-  brand: 'CHAMELEON NEWS',
+  brand: PERMANENT_TEMPLATES[0].brand,
   headline: 'Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten',
-  footer: 'Read the full story on Chameleon News',
-  color: '#0750ad',
+  footer: PERMANENT_TEMPLATES[0].footer,
+  color: PERMANENT_TEMPLATES[0].color,
   size: 46,
   width: 1000,
   radius: 16
@@ -437,6 +499,84 @@ const canvas = $('caption');
 const ctx = canvas.getContext('2d');
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+function loadSavedTemplates() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap(item => {
+      const color = item && normalizeHex(item.color);
+      if (!item || !item.id || !item.name || typeof item.brand !== 'string' || typeof item.footer !== 'string' || !color) return [];
+      return [{
+        id: String(item.id),
+        name: String(item.name).slice(0, 40),
+        brand: String(item.brand).slice(0, 80),
+        footer: String(item.footer).slice(0, 140),
+        color,
+        saved: true
+      }];
+    });
+  } catch (err) {
+    return [];
+  }
+}
+
+function allTemplates() {
+  return PERMANENT_TEMPLATES.map(item => Object.assign({ saved: false }, item)).concat(loadSavedTemplates());
+}
+
+function templatesMatch(template, state) {
+  return template.brand === state.brand && template.footer === state.footer && template.color === state.color;
+}
+
+function paintTemplates() {
+  const list = $('templateList');
+  list.replaceChildren();
+  allTemplates().forEach(template => {
+    const row = document.createElement('div');
+    row.className = 'template-row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'template';
+    button.dataset.templateId = template.id;
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-pressed', 'false');
+    const swatch = document.createElement('span');
+    swatch.className = 'template-swatch';
+    swatch.style.background = template.color;
+    const copy = document.createElement('span');
+    copy.className = 'template-copy';
+    const name = document.createElement('span');
+    name.className = 'template-name';
+    name.textContent = template.name;
+    const meta = document.createElement('span');
+    meta.className = 'template-meta';
+    meta.textContent = template.brand + ' · ' + template.footer;
+    copy.append(name, meta);
+    button.append(swatch, copy);
+    row.append(button);
+    if (template.saved) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'template-remove';
+      remove.dataset.removeId = template.id;
+      remove.textContent = 'Remove';
+      row.append(remove);
+    } else {
+      const lock = document.createElement('span');
+      lock.className = 'template-lock';
+      lock.textContent = 'Permanent';
+      row.append(lock);
+    }
+    list.append(row);
+  });
+}
+
+function storeSavedTemplates(items) {
+  localStorage.setItem(TEMPLATE_KEY, JSON.stringify(items.map(item => ({
+    id: item.id, name: item.name, brand: item.brand, footer: item.footer, color: item.color
+  }))));
+}
 
 function normalizeHex(value) {
   let s = String(value).trim().replace(/^#/, '');
@@ -678,6 +818,10 @@ function render() {
   document.querySelectorAll('.swatch').forEach(btn => {
     btn.setAttribute('aria-pressed', btn.dataset.color === state.color ? 'true' : 'false');
   });
+  document.querySelectorAll('[data-template-id]').forEach(btn => {
+    const template = allTemplates().find(item => item.id === btn.dataset.templateId);
+    btn.setAttribute('aria-pressed', template && templatesMatch(template, state) ? 'true' : 'false');
+  });
   ['headlineSize', 'captionWidth', 'corner'].forEach(id => paintSlider($(id)));
 }
 
@@ -705,6 +849,58 @@ document.querySelectorAll('.swatch').forEach(btn => {
 });
 $('presetCompact').addEventListener('click', () => { $('captionWidth').value = PRESETS.compact; render(); });
 $('presetWide').addEventListener('click', () => { $('captionWidth').value = PRESETS.wide; render(); });
+$('templateList').addEventListener('click', event => {
+  const remove = event.target.closest('[data-remove-id]');
+  if (remove) {
+    storeSavedTemplates(loadSavedTemplates().filter(item => item.id !== remove.dataset.removeId));
+    paintTemplates();
+    $('templateNote').textContent = 'The saved template was removed. Permanent templates stay.';
+    render();
+    return;
+  }
+  const button = event.target.closest('[data-template-id]');
+  if (!button) return;
+  const template = allTemplates().find(item => item.id === button.dataset.templateId);
+  if (!template) return;
+  $('brand').value = template.brand;
+  $('footerInput').value = template.footer;
+  $('blueColor').value = template.color;
+  $('hex').value = template.color.toUpperCase();
+  $('templateNote').textContent = 'Publication and footer restored from “' + template.name + '”. The template itself was not changed.';
+  render();
+});
+$('saveTemplate').addEventListener('click', () => {
+  const name = $('templateName').value.trim();
+  if (!name) {
+    $('templateNote').textContent = 'Give the template a name before saving.';
+    return;
+  }
+  if (PERMANENT_TEMPLATES.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+    $('templateNote').textContent = '“' + name + '” is permanent. Its publication and footer were left as they are.';
+    return;
+  }
+  if (loadSavedTemplates().some(item => item.name.toLowerCase() === name.toLowerCase())) {
+    $('templateNote').textContent = '“' + name + '” is already saved. The earlier publication and footer were kept.';
+    return;
+  }
+  const state = readState();
+  try {
+    storeSavedTemplates(loadSavedTemplates().concat({
+      id: 'saved-' + Date.now().toString(36),
+      name: name.slice(0, 40),
+      brand: state.brand.slice(0, 80),
+      footer: state.footer.slice(0, 140),
+      color: state.color
+    }).slice(-24));
+  } catch (err) {
+    $('templateNote').textContent = 'This browser could not store the template. The permanent ones are still here.';
+    return;
+  }
+  $('templateName').value = '';
+  paintTemplates();
+  $('templateNote').textContent = '“' + name + '” is saved on this browser. Later edits will not change it.';
+  render();
+});
 $('reset').addEventListener('click', () => {
   $('brand').value = DEFAULTS.brand;
   $('headlineInput').value = DEFAULTS.headline;
@@ -717,9 +913,7 @@ $('reset').addEventListener('click', () => {
   render();
 });
 $('clear').addEventListener('click', () => {
-  $('brand').value = '';
   $('headlineInput').value = '';
-  $('footerInput').value = '';
   render();
 });
 $('download').addEventListener('click', () => {
@@ -730,6 +924,7 @@ $('download').addEventListener('click', () => {
   link.click();
 });
 
+paintTemplates();
 render();
 </script>
 </body>
