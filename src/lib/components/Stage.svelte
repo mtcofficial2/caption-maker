@@ -1,9 +1,10 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { ensureFonts } from '#lib/catalog/fonts.js';
   import { imageAssetId, type EditorSession } from '#lib/editor/session.svelte.js';
   import { canvasToPng, renderDesign } from '#lib/render/paint.js';
 
-  let { session }: { session: EditorSession } = $props();
+  let { session, children }: { session: EditorSession; children?: Snippet } = $props();
   let canvas = $state<HTMLCanvasElement | null>(null);
   let label = $state('Preparing preview…');
   let logicalWidth = $state(1000);
@@ -17,20 +18,38 @@
     let cancel = false;
     const studio = target.closest('.studio');
     let logical = 1000;
+    let logicalH = 1000;
     const fit = () => {
       if (cancel) return;
-      if (!(studio instanceof HTMLElement) || doc.kind !== 'caption-card') {
+      const stacked = window.matchMedia('(max-width: 860px)').matches;
+      if (!(studio instanceof HTMLElement)) {
         fitted = '100%';
-        if (studio instanceof HTMLElement) studio.style.removeProperty('max-width');
         return;
       }
+      if (doc.kind !== 'caption-card') {
+        const viewportH = document.documentElement.clientHeight;
+        const maxH = Math.max(180, stacked ? Math.min(viewportH * 0.5, viewportH - 430) : Math.min(viewportH * 0.56, viewportH - 380));
+        const maxW = Math.max(160, studio.clientWidth - 72);
+        const ratio = logical / Math.max(1, logicalH);
+        let width = maxH * ratio;
+        if (width > maxW) width = maxW;
+        fitted = `${Math.round(width)}px`;
+        studio.style.removeProperty('max-width');
+        return;
+      }
+      if (stacked) {
+        fitted = '100%';
+        studio.style.removeProperty('max-width');
+        return;
+      }
+      const checker = target.closest('.checker');
+      if (!(checker instanceof HTMLElement)) return;
+      const style = getComputedStyle(checker);
+      const padX = (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+      const inner = Math.floor(checker.clientWidth - padX);
+      if (inner < 80) return;
+      fitted = `${Math.max(160, Math.min(logical, inner))}px`;
       const viewport = document.documentElement.clientWidth;
-      const controls = studio.parentElement?.querySelector('.controls');
-      if (!(controls instanceof HTMLElement)) return;
-      const anchor = controls.getBoundingClientRect().right;
-      if (anchor < 80) return;
-      const width = Math.max(160, Math.min(logical, Math.floor(viewport - anchor - 124)));
-      fitted = `${width}px`;
       const left = studio.getBoundingClientRect().left;
       const cap = `${Math.max(220, Math.floor(viewport - left - 12))}px`;
       if (studio.style.maxWidth !== cap) studio.style.maxWidth = cap;
@@ -43,6 +62,7 @@
       label = result.label;
       logicalWidth = result.logicalWidth;
       logical = result.logicalWidth;
+      logicalH = result.logicalHeight;
       fit();
       requestAnimationFrame(fit);
     })();
@@ -104,4 +124,5 @@
       <span class="hint">{session.doc.canvas.aspectRatio} · matches the download</span>
     {/if}
   </p>
+  {@render children?.()}
 </section>

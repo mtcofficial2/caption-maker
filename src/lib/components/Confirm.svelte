@@ -25,7 +25,7 @@
     <p id="confirm-title">{message}</p>
     <div class="button-row">
       <button class="ghost" value="cancel">Cancel</button>
-      <button class="primary" value="ok">{label}</button>
+      <button class="primary" class:danger={label.toLowerCase() === 'remove'} value="ok">{label}</button>
     </div>
   </form>
 </dialog>

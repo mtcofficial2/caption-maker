@@ -166,12 +166,16 @@
     {max}
     {value}
     style:--fill={fill(value, min, max)}
+    aria-valuetext="{value} pixels"
     oninput={(event) => session.setTextSize(role, Number(event.currentTarget.value))}
   />
 {/snippet}
 
 <section class="panel controls" aria-label="Design settings">
-  <h2>{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
+  <header class="panel-head">
+    <p class="kicker">Design</p>
+    <h2>{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
+  </header>
   <div class="toolbar">
     <p class="meta save-state" data-state={session.saveState} aria-live="polite">
       {#if session.saveState === 'saving'}Saving…{:else if session.saveState === 'error'}Not saved on this device{:else}Saved on this device{/if}
@@ -234,7 +238,7 @@
                 <span class="template-meta">{blockText(template.document, 'masthead')} · {blockText(template.document, 'footer')}</span>
               </span>
             </button>
-            <button type="button" class="texty" onclick={() => remove(template)}>Remove</button>
+            <button type="button" class="texty" aria-label={`Remove ${template.name}`} onclick={() => remove(template)}>Remove</button>
           </div>
         {:else}
           <p class="hint">No saved templates of this kind yet.</p>
@@ -271,7 +275,7 @@
     <div class="field">
       <label for="barColor">Bar colour</label>
       <div class="color-line">
-        <input id="barColor" type="color" value={color} aria-label="Bar colour" oninput={(event) => session.setBrandColor(event.currentTarget.value)} />
+        <input id="barColor" type="color" value={color} oninput={(event) => session.setBrandColor(event.currentTarget.value)} />
         <input class="hex" bind:value={hexText} maxlength="7" spellcheck="false" aria-label="Hex colour" oninput={() => onHex(hexText)} />
         <div class="swatches">
           {#each PALETTES as swatch (swatch.id)}
@@ -297,6 +301,7 @@
           max="1080"
           value={session.doc.canvas.width}
           style:--fill={fill(session.doc.canvas.width, 640, 1080)}
+          aria-valuetext="{session.doc.canvas.width} pixels"
           oninput={(event) => session.setCardWidth(Number(event.currentTarget.value))}
         />
       </div>
@@ -319,14 +324,14 @@
           <label for="widthPercent">Caption width</label>
           <span>{session.doc.overlay.widthPercent}%</span>
         </div>
-        <input id="widthPercent" type="range" min="60" max="94" value={session.doc.overlay.widthPercent} style:--fill={fill(session.doc.overlay.widthPercent, 60, 94)} oninput={(event) => session.setWidthPercent(Number(event.currentTarget.value))} />
+        <input id="widthPercent" type="range" min="60" max="94" value={session.doc.overlay.widthPercent} style:--fill={fill(session.doc.overlay.widthPercent, 60, 94)} aria-valuetext="{session.doc.overlay.widthPercent} percent" oninput={(event) => session.setWidthPercent(Number(event.currentTarget.value))} />
       </div>
       <div class="field">
         <div class="label-row">
           <label for="topPercent">Caption position</label>
           <span>{session.doc.overlay.topPercent}%</span>
         </div>
-        <input id="topPercent" type="range" min="2" max="45" value={session.doc.overlay.topPercent} style:--fill={fill(session.doc.overlay.topPercent, 2, 45)} oninput={(event) => session.setTopPercent(Number(event.currentTarget.value))} />
+        <input id="topPercent" type="range" min="2" max="45" value={session.doc.overlay.topPercent} style:--fill={fill(session.doc.overlay.topPercent, 2, 45)} aria-valuetext="{session.doc.overlay.topPercent} percent" oninput={(event) => session.setTopPercent(Number(event.currentTarget.value))} />
       </div>
     {/if}
     <div class="field">
@@ -334,7 +339,7 @@
         <label for="radius">Corners</label>
         <span>{session.doc.overlay.radius} px</span>
       </div>
-      <input id="radius" type="range" min="0" max="36" value={session.doc.overlay.radius} style:--fill={fill(session.doc.overlay.radius, 0, 36)} oninput={(event) => session.setRadius(Number(event.currentTarget.value))} />
+      <input id="radius" type="range" min="0" max="36" value={session.doc.overlay.radius} style:--fill={fill(session.doc.overlay.radius, 0, 36)} aria-valuetext="{session.doc.overlay.radius} pixels" oninput={(event) => session.setRadius(Number(event.currentTarget.value))} />
     </div>
   </details>
 

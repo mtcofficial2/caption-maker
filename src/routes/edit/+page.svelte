@@ -158,38 +158,41 @@
 </svelte:head>
 
 {#if problem}
-  <main class="shell">
+  <main class="shell" id="main">
     <p class="hint status-error" role="alert">{problem}</p>
     <p><a href={resolve('/')}>Back to the start</a></p>
   </main>
 {:else if session}
-  <main class="editor">
+  <main class="editor" id="main">
     <Inspector {session} {templates} onchange={refreshTemplates} {ask} />
     <div class="studio">
-      <Stage bind:this={stage} {session} />
-      <div class="stage-actions">
-        <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
-        <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
-        <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
-        <label class="file-btn">
-          Open design
-          <input
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onchange={(event) => {
-              void importJson(event.currentTarget.files?.[0] ?? null);
-              event.currentTarget.value = '';
-            }}
-          />
-        </label>
-      </div>
-      <p class="hint export-note" aria-live="polite">{session.exportState}</p>
+      <Stage bind:this={stage} {session}>
+        <div class="stage-actions" role="toolbar" aria-label="Design file">
+          <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
+          <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
+          <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
+          <label class="file-btn">
+            Open design
+            <input
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onchange={(event) => {
+                void importJson(event.currentTarget.files?.[0] ?? null);
+                event.currentTarget.value = '';
+              }}
+            />
+          </label>
+        </div>
+        <p class="hint export-note" aria-live="polite">{session.exportState}</p>
+      </Stage>
     </div>
   </main>
-  <button type="button" class="primary" id="download" onclick={() => stage?.download()}>Download PNG</button>
+  <div class="download-bar">
+    <button type="button" class="primary" id="download" onclick={() => stage?.download()}>Download PNG</button>
+  </div>
 {:else}
-  <main class="shell"><p class="hint">Opening the design…</p></main>
+  <main class="shell" id="main"><p class="hint quiet-state">Opening the design…</p></main>
 {/if}
 
 <Confirm bind:this={confirmBox} />

@@ -39,7 +39,7 @@
   }
 </script>
 
-<button type="button" class="account" onclick={open}>{account.email ?? 'Sign in'}</button>
+<button type="button" class="account" title={account.email ?? 'Sign in'} onclick={open}>{account.email ?? 'Sign in'}</button>
 
 <dialog bind:this={dialog} aria-labelledby="account-title">
   <h2 id="account-title">{account.email ? 'Account' : 'Sign in'}</h2>

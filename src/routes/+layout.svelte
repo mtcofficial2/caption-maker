@@ -59,6 +59,7 @@
   <title>Chameleon Caption Maker</title>
 </svelte:head>
 
+<a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <a class="brand" href={resolve('/')}>
     <span class="mark" aria-hidden="true">C</span>
@@ -71,16 +72,23 @@
     {#if canInstall}
       <button type="button" class="install" onclick={install}>Install app</button>
     {/if}
-    <p class="pill">
-      {#if account.email && account.syncState === 'syncing'}
-        Syncing…
-      {:else if account.email && account.syncState === 'error'}
-        Not synced
-      {:else if account.email}
-        Synced
-      {:else}
-        Saved on this device
-      {/if}
+    <p
+      class="pill"
+      role="status"
+      data-state={account.email ? (account.syncState === 'syncing' ? 'syncing' : account.syncState === 'error' ? 'error' : 'synced') : 'local'}
+    >
+      <span class="status-dot" aria-hidden="true"></span>
+      <span class="pill-text">
+        {#if account.email && account.syncState === 'syncing'}
+          Syncing…
+        {:else if account.email && account.syncState === 'error'}
+          Not synced
+        {:else if account.email}
+          Synced
+        {:else}
+          Saved on this device
+        {/if}
+      </span>
     </p>
     <Account />
   </div>

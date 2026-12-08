@@ -71,7 +71,7 @@
   const continueProject = $derived(projects.find((item) => item.id === lastId) ?? projects[0] ?? null);
 </script>
 
-<main class="shell">
+<main class="shell" id="main">
   <header class="intro">
     <p class="kicker">Studio</p>
     <h2>Start a design</h2>
@@ -85,9 +85,12 @@
   <div class="choice-grid">
     {#each STARTERS as starter (starter.id)}
       <button type="button" class="choice" onclick={() => openProject(createDocument(starter.kind))}>
-        <div class="preview-mini" class:card={starter.kind === 'caption-card'} class:photo={starter.kind === 'photo-graphic'}></div>
-        <strong>{starter.name}</strong>
-        <span>{starter.detail}</span>
+        <span class="preview-mini" class:card={starter.kind === 'caption-card'} class:photo={starter.kind === 'photo-graphic'} aria-hidden="true"></span>
+        <span class="choice-copy">
+          <strong>{starter.name}</strong>
+          <span>{starter.detail}</span>
+        </span>
+        <span class="choice-go">Create</span>
       </button>
     {/each}
   </div>
@@ -101,27 +104,29 @@
         {#each projects.slice(0, 8) as project (project.id)}
           <div class="row">
             <a class="row-main" href="{resolve('/edit')}?id={encodeURIComponent(project.id)}">
+              <span class="thumb" class:card={project.kind === 'caption-card'} class:photo={project.kind === 'photo-graphic'} aria-hidden="true"></span>
               <span class="item-copy">
                 <strong>{project.name}</strong>
                 <span>{project.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</span>
               </span>
             </a>
-            <button type="button" class="texty" onclick={() => removeProject(project)}>Remove</button>
+            <button type="button" class="texty" aria-label={`Remove ${project.name}`} onclick={() => removeProject(project)}>Remove</button>
           </div>
         {/each}
       </div>
     </section>
   {/if}
 
-  {#if templates.length}
-    <section class="stack" aria-labelledby="template-label">
-      <div class="section-head">
-        <h2 id="template-label">Templates</h2>
-      </div>
+  {#if ready || templates.length}
+  <section class="stack" aria-labelledby="template-label">
+    <div class="section-head">
+      <h2 id="template-label">Templates</h2>
+    </div>
+    {#if templates.length}
       <div class="list">
         {#each templates as template (template.id)}
           <button type="button" class="row-main" onclick={() => openProject(projectFromTemplate($state.snapshot(template)))}>
-            <span class="template-swatch" style:background={template.document.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad'}></span>
+            <span class="template-swatch" style:background={template.document.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad'} aria-hidden="true"></span>
             <span class="item-copy">
               <strong>{template.name}</strong>
               <span>{template.kind === 'caption-card' ? 'Text card' : 'Photo graphic'} · headline starts empty</span>
@@ -129,16 +134,17 @@
           </button>
         {/each}
       </div>
-    </section>
-  {:else if ready}
-    <p class="hint empty-note">Templates you save appear here. The publication and footer stay filled, and the headline starts empty.</p>
+    {:else if ready}
+      <p class="hint empty-note">Templates you save appear here. The publication and footer stay filled, and the headline starts empty.</p>
+    {/if}
+  </section>
   {/if}
 
-  <p class="archive hint">
+  <nav class="archive hint" aria-label="Earlier versions">
     Earlier versions
     <a href={asset('legacy/chameleon_caption_only_maker.html')}>Text card</a>
     <a href={asset('legacy/chameleon_news_caption_maker.html')}>Photo graphic</a>
-  </p>
+  </nav>
 </main>
 
 <Confirm bind:this={confirmBox} />
