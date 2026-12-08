@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#0750ad" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Chameleon" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script>
+      (function () {
+        var host = location.hostname;
+        if (host !== '127.0.0.1' && host !== 'localhost') return;
+        if (sessionStorage.getItem('chameleon-dev-sw') === 'off') return;
+        if (!('serviceWorker' in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          if (!regs.length) {
+            sessionStorage.setItem('chameleon-dev-sw', 'off');
+            return;
+          }
+          Promise.all(regs.map(function (reg) { return reg.unregister(); })).then(function () {
+            var clear = 'caches' in window ? caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+            }) : Promise.resolve();
+            clear.then(function () {
+              sessionStorage.setItem('chameleon-dev-sw', 'off');
+              location.reload();
+            });
+          });
+        });
+      })();
+    </script>
+    <link rel="icon" href="%sveltekit.assets%/icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/icons/apple-touch-icon.png" />
+    %sveltekit.head%
+  </head>
+  <body>
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

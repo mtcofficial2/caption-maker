@@ -50,7 +50,7 @@ button{border:0;border-radius:9px;padding:12px 14px;font-weight:700;cursor:point
 <section class="panel">
 <h2>1. Enter your caption details</h2>
 <div class="field"><label for="brand">Masthead / publication name</label><input id="brand" type="text" value="CHAMELEON NEWS"></div>
-<div class="field"><label for="headlineInput">Main headline</label><textarea id="headlineInput">Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten</textarea></div>
+<div class="field"><label for="headlineInput">Main headline</label><textarea id="headlineInput"></textarea></div>
 <div class="field"><label for="footerInput">Blue footer line</label><input id="footerInput" type="text" value="Read the full story on Chameleon News"></div>
 <div class="field"><label for="photoInput">Background photo</label><input id="photoInput" type="file" accept="image/*"><div class="small">Choose a photo from your phone or computer.</div></div>
 <div class="field"><label for="aspect">Canvas size</label><select id="aspect"><option value="9/16">Vertical 9:16 (TikTok / Reels)</option><option value="4/5">Portrait 4:5</option><option value="3/4">Portrait 3:4</option><option value="1/1">Square 1:1</option><option value="16/9">Landscape 16:9</option></select></div>
@@ -71,7 +71,7 @@ button{border:0;border-radius:9px;padding:12px 14px;font-weight:700;cursor:point
 <div id="shade"></div>
 <div id="caption">
 <div id="masthead">CHAMELEON NEWS</div>
-<div id="headline">Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten</div>
+<div id="headline"></div>
 <div id="footer">Read the full story on Chameleon News</div>
 </div>
 <div id="tagline">NEWS-STYLE GRAPHIC • Verify claims before sharing</div>
@@ -106,7 +106,7 @@ $('photoInput').addEventListener('change',e=>{
 $('clearPhoto').onclick=()=>{photo.removeAttribute('src');photo.style.display='none';placeholder.style.display='flex';$('photoInput').value='';};
 $('reset').onclick=()=>{
  $('brand').value='CHAMELEON NEWS';
- $('headlineInput').value='Alex Muhangi Names the most expensive artists to book and bro, Chameleone is top ten';
+ $('headlineInput').value='';
  $('footerInput').value='Read the full story on Chameleon News';
  $('headlineSize').value=26;$('captionWidth').value=82;$('captionTop').value=5;
  $('blueColor').value='#0750ad';$('fit').value='cover';$('aspect').value='9/16';

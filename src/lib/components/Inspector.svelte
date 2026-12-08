@@ -1,0 +1,359 @@
+<script lang="ts">
+  import { FONT_GROUPS, FONTS, fontStack } from '#lib/catalog/fonts.js';
+  import { CARD_HEADLINE, CARD_PUBLICATION, CARD_WIDTHS, PALETTES, PHOTO_HEADLINE, PHOTO_PUBLICATION, ASPECTS } from '#lib/catalog/presets.js';
+  import { createId, nowIso } from '#lib/document/id.js';
+  import { normalizeHex } from '#lib/document/color.js';
+  import type { BlockRole, DesignDocument, UserTemplate } from '#lib/document/types.js';
+  import { blockText, type EditorSession } from '#lib/editor/session.svelte.js';
+  import { storageMessage } from '#lib/persist/db.js';
+  import { deleteTemplate, duplicateTemplate, putAsset, renameTemplate, saveTemplateFrom } from '#lib/persist/projects.js';
+
+  let {
+    session,
+    templates,
+    onchange,
+    ask
+  }: {
+    session: EditorSession;
+    templates: UserTemplate[];
+    onchange: () => void | Promise<void>;
+    ask: (message: string, label?: string) => Promise<boolean>;
+  } = $props();
+
+  const kindTemplates = $derived(templates.filter((item) => item.kind === session.doc.kind));
+  const headlineRange = $derived(session.doc.kind === 'photo-graphic' ? PHOTO_HEADLINE : CARD_HEADLINE);
+  const publicationRange = $derived(session.doc.kind === 'photo-graphic' ? PHOTO_PUBLICATION : CARD_PUBLICATION);
+  const color = $derived(session.doc.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad');
+  const headlineSize = $derived.by(() => {
+    const size = session.doc.blocks.find((block) => block.role === 'headline')?.font.size;
+    return typeof size === 'number' ? size : headlineRange.value;
+  });
+  const publicationSize = $derived.by(() => {
+    const size = session.doc.blocks.find((block) => block.role === 'masthead')?.font.size;
+    return typeof size === 'number' ? size : publicationRange.value;
+  });
+  const selectedUser = $derived(kindTemplates.find((item) => item.id === session.doc.templateId) ?? null);
+  let templateName = $state('');
+  let hexText = $state('#0750AD');
+
+  $effect(() => {
+    templateName = selectedUser?.name ?? '';
+  });
+
+  $effect(() => {
+    hexText = color.toUpperCase();
+  });
+
+  function familyOf(role: BlockRole) {
+    return session.doc.blocks.find((block) => block.role === role)?.font.family ?? (role === 'headline' ? 'serif' : 'sans');
+  }
+
+  function fill(value: number, min: number, max: number) {
+    return `${((value - min) / (max - min)) * 100}%`;
+  }
+
+  function onHex(value: string) {
+    const next = normalizeHex(value);
+    if (next) session.setBrandColor(next);
+  }
+
+  async function saveTemplate(name: string) {
+    try {
+      const saved = await saveTemplateFrom($state.snapshot(session.doc), name);
+      session.doc.templateId = saved.id;
+      session.notice = `“${saved.name}” is saved. A new design from it starts with an empty headline.`;
+      await session.flush();
+      await onchange();
+    } catch (error) {
+      session.notice = storageMessage(error);
+    }
+  }
+
+  async function rename(name: string) {
+    if (!selectedUser) {
+      session.notice = 'Save the template first, then you can rename it.';
+      return;
+    }
+    try {
+      await renameTemplate(selectedUser.id, name);
+      session.notice = `Renamed to “${name.trim() || selectedUser.name}”.`;
+      await onchange();
+    } catch (error) {
+      session.notice = storageMessage(error);
+    }
+  }
+
+  async function duplicate() {
+    if (!selectedUser) return;
+    try {
+      const copy = await duplicateTemplate(selectedUser.id);
+      session.notice = copy ? `“${copy.name}” was duplicated.` : 'That template could not be duplicated.';
+      await onchange();
+    } catch (error) {
+      session.notice = storageMessage(error);
+    }
+  }
+
+  async function remove(template: UserTemplate) {
+    const ok = await ask(`Remove “${template.name}”? This cannot be undone.`, 'Remove');
+    if (!ok) return;
+    try {
+      await deleteTemplate(template.id);
+      if (session.doc.templateId === template.id) session.doc.templateId = session.doc.starterId;
+      session.notice = `“${template.name}” was removed.`;
+      await session.flush();
+      await onchange();
+    } catch (error) {
+      session.notice = storageMessage(error);
+    }
+  }
+
+  async function addPhoto(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      session.notice = 'Choose an image file.';
+      return;
+    }
+    session.notice = 'Adding photo…';
+    try {
+      const preview = await createImageBitmap(file);
+      preview.close();
+      const id = createId('ast');
+      await putAsset({ id, blob: file, type: file.type || 'image/*', createdAt: nowIso() });
+      session.setAsset(id);
+      session.notice = 'Photo added.';
+    } catch (error) {
+      const message = error instanceof DOMException && error.name === 'QuotaExceededError' ? storageMessage(error) : 'That image could not be opened. Choose a different one.';
+      if (error instanceof Error && /quota/i.test(error.name + error.message)) session.notice = storageMessage(error);
+      else session.notice = message;
+    }
+  }
+
+  function apply(source: DesignDocument, templateId: string, name: string) {
+    session.applyDocument(source, templateId);
+    session.notice = `“${name}” is selected. The headline is empty.`;
+  }
+</script>
+
+{#snippet fontSelect(role: BlockRole, id: string, label: string)}
+  <label class="sublabel" for={id}>{label}</label>
+  <select
+    {id}
+    class="font-select"
+    style:font-family={fontStack(familyOf(role))}
+    value={familyOf(role)}
+    onchange={(event) => session.setFamily(role, event.currentTarget.value)}
+  >
+    {#each FONT_GROUPS as group (group)}
+      <optgroup label={group}>
+        {#each FONTS.filter((font) => font.group === group) as font (font.id)}
+          <option value={font.id} style:font-family={font.css}>{font.name}</option>
+        {/each}
+      </optgroup>
+    {/each}
+  </select>
+{/snippet}
+
+{#snippet sizeSlider(id: string, label: string, value: number, min: number, max: number, role: 'masthead' | 'headline')}
+  <div class="label-row">
+    <label for={id}>{label}</label>
+    <span>{value} px</span>
+  </div>
+  <input
+    {id}
+    type="range"
+    {min}
+    {max}
+    {value}
+    style:--fill={fill(value, min, max)}
+    oninput={(event) => session.setTextSize(role, Number(event.currentTarget.value))}
+  />
+{/snippet}
+
+<section class="panel controls" aria-label="Design settings">
+  <h2>{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
+  <div class="toolbar">
+    <p class="meta save-state" data-state={session.saveState} aria-live="polite">
+      {#if session.saveState === 'saving'}Saving…{:else if session.saveState === 'error'}Not saved on this device{:else}Saved on this device{/if}
+    </p>
+    <div class="button-row">
+      <button type="button" class="ghost" onclick={() => session.undo()} disabled={!session.canUndo} aria-keyshortcuts="Control+Z">Undo</button>
+      <button type="button" class="ghost" onclick={() => session.redo()} disabled={!session.canRedo} aria-keyshortcuts="Control+Shift+Z">Redo</button>
+    </div>
+  </div>
+
+  <label class="check footer-toggle" for="showFooter">
+    <input
+      id="showFooter"
+      type="checkbox"
+      checked={session.doc.showFooter !== false}
+      onchange={(event) => session.setShowFooter(event.currentTarget.checked)}
+    />
+    Show footer
+  </label>
+
+  <div class="field">
+    <label for="projectName">Name</label>
+    <input id="projectName" type="text" maxlength="80" value={session.doc.name} oninput={(event) => session.setName(event.currentTarget.value)} />
+  </div>
+
+  <div class="field">
+    {@render sizeSlider('publicationSize', 'Publication size', publicationSize, publicationRange.min, publicationRange.max, 'masthead')}
+  </div>
+  <div class="field">
+    {@render sizeSlider('headlineSize', 'Headline size', headlineSize, headlineRange.min, headlineRange.max, 'headline')}
+  </div>
+
+  <div class="field">
+    <label for="brand">Publication <span class="rank">H1</span></label>
+    <input id="brand" type="text" maxlength="80" autocomplete="off" value={blockText(session.doc, 'masthead')} oninput={(event) => session.setText('masthead', event.currentTarget.value)} />
+    {@render fontSelect('masthead', 'brandFont', 'Publication font')}
+  </div>
+  <div class="field">
+    <label for="headline">Headline <span class="rank">H2</span></label>
+    <textarea id="headline" maxlength="2000" placeholder="Type the headline" value={blockText(session.doc, 'headline')} oninput={(event) => session.setText('headline', event.currentTarget.value)}></textarea>
+    {@render fontSelect('headline', 'headlineFont', 'Headline font')}
+  </div>
+
+  <details class="section" open>
+    <summary>Copy</summary>
+    <div class="field">
+      <span class="field-label" id="templateLabel">Template</span>
+      <div class="list" role="list" aria-labelledby="templateLabel">
+        {#each kindTemplates as template (template.id)}
+          <div class="row">
+            <button
+              type="button"
+              class="template row-main"
+              aria-pressed={session.doc.templateId === template.id}
+              onclick={() => apply(template.document, template.id, template.name)}
+            >
+              <span class="template-swatch" style:background={template.document.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad'}></span>
+              <span class="item-copy">
+                <strong class="template-name">{template.name}</strong>
+                <span class="template-meta">{blockText(template.document, 'masthead')} · {blockText(template.document, 'footer')}</span>
+              </span>
+            </button>
+            <button type="button" class="texty" onclick={() => remove(template)}>Remove</button>
+          </div>
+        {:else}
+          <p class="hint">No saved templates of this kind yet.</p>
+        {/each}
+      </div>
+    </div>
+    <div class="field">
+      <label for="templateName">Template name</label>
+      <input id="templateName" type="text" maxlength="40" bind:value={templateName} placeholder="Template name" />
+      <div class="button-row">
+        <button type="button" class="ghost" onclick={() => saveTemplate(templateName)}>Save template</button>
+        <button type="button" class="ghost" disabled={!selectedUser} onclick={() => rename(templateName)}>Rename</button>
+        <button type="button" class="ghost" disabled={!selectedUser} onclick={() => duplicate()}>Duplicate</button>
+      </div>
+      <p class="hint" aria-live="polite">{session.notice}</p>
+    </div>
+    {#if session.doc.showFooter !== false}
+      <div class="field">
+        <label for="footer">Footer</label>
+        <input id="footer" type="text" maxlength="140" value={blockText(session.doc, 'footer')} oninput={(event) => session.setText('footer', event.currentTarget.value)} />
+        {@render fontSelect('footer', 'footerFont', 'Footer font')}
+      </div>
+    {/if}
+    {#if session.doc.kind === 'photo-graphic'}
+      <div class="field">
+        <label for="tagline">Bottom line</label>
+        <input id="tagline" type="text" maxlength="180" value={blockText(session.doc, 'tagline')} oninput={(event) => session.setText('tagline', event.currentTarget.value)} />
+      </div>
+    {/if}
+  </details>
+
+  <details class="section" open={session.doc.kind === 'caption-card'}>
+    <summary>Look</summary>
+    <div class="field">
+      <label for="barColor">Bar colour</label>
+      <div class="color-line">
+        <input id="barColor" type="color" value={color} aria-label="Bar colour" oninput={(event) => session.setBrandColor(event.currentTarget.value)} />
+        <input class="hex" bind:value={hexText} maxlength="7" spellcheck="false" aria-label="Hex colour" oninput={() => onHex(hexText)} />
+        <div class="swatches">
+          {#each PALETTES as swatch (swatch.id)}
+            <button type="button" class="swatch" style:background={swatch.value} aria-label={swatch.name} aria-pressed={color === swatch.value} onclick={() => session.setBrandColor(swatch.value)}></button>
+          {/each}
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <details class="section">
+    <summary>Layout</summary>
+    {#if session.doc.kind === 'caption-card'}
+      <div class="field">
+        <div class="label-row">
+          <label for="cardWidth">Width</label>
+          <span>{session.doc.canvas.width} px</span>
+        </div>
+        <input
+          id="cardWidth"
+          type="range"
+          min="640"
+          max="1080"
+          value={session.doc.canvas.width}
+          style:--fill={fill(session.doc.canvas.width, 640, 1080)}
+          oninput={(event) => session.setCardWidth(Number(event.currentTarget.value))}
+        />
+      </div>
+      <div class="segment" role="group" aria-label="Width presets">
+        {#each CARD_WIDTHS as preset (preset.id)}
+          <button type="button" aria-pressed={session.doc.canvas.width === preset.width} onclick={() => session.setCardWidth(preset.width)}>{preset.label}</button>
+        {/each}
+      </div>
+    {:else}
+      <div class="field">
+        <label for="aspect">Canvas size</label>
+        <select id="aspect" value={session.doc.canvas.aspectRatio} onchange={(event) => session.setAspect(event.currentTarget.value)}>
+          {#each ASPECTS as aspect (aspect.id)}
+            <option value={aspect.id}>{aspect.label}</option>
+          {/each}
+        </select>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="widthPercent">Caption width</label>
+          <span>{session.doc.overlay.widthPercent}%</span>
+        </div>
+        <input id="widthPercent" type="range" min="60" max="94" value={session.doc.overlay.widthPercent} style:--fill={fill(session.doc.overlay.widthPercent, 60, 94)} oninput={(event) => session.setWidthPercent(Number(event.currentTarget.value))} />
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="topPercent">Caption position</label>
+          <span>{session.doc.overlay.topPercent}%</span>
+        </div>
+        <input id="topPercent" type="range" min="2" max="45" value={session.doc.overlay.topPercent} style:--fill={fill(session.doc.overlay.topPercent, 2, 45)} oninput={(event) => session.setTopPercent(Number(event.currentTarget.value))} />
+      </div>
+    {/if}
+    <div class="field">
+      <div class="label-row">
+        <label for="radius">Corners</label>
+        <span>{session.doc.overlay.radius} px</span>
+      </div>
+      <input id="radius" type="range" min="0" max="36" value={session.doc.overlay.radius} style:--fill={fill(session.doc.overlay.radius, 0, 36)} oninput={(event) => session.setRadius(Number(event.currentTarget.value))} />
+    </div>
+  </details>
+
+  {#if session.doc.kind === 'photo-graphic' && session.doc.canvas.background.type === 'image'}
+    <details class="section" open>
+      <summary>Photo</summary>
+      <div class="field">
+        <label for="photo">Background photo</label>
+        <input id="photo" type="file" accept="image/*" onchange={(event) => { void addPhoto(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ''; }} />
+        <p class="hint">The photo stays on this device.</p>
+      </div>
+      <div class="field">
+        <label for="fit">Photo display</label>
+        <select id="fit" value={session.doc.canvas.background.fit} onchange={(event) => session.setFit(event.currentTarget.value === 'contain' ? 'contain' : 'cover')}>
+          <option value="cover">Fill frame</option>
+          <option value="contain">Show the full photo</option>
+        </select>
+      </div>
+      <button type="button" class="ghost" onclick={() => session.setAsset(null)} disabled={!session.doc.canvas.background.assetId}>Remove photo</button>
+    </details>
+  {/if}
+</section>

@@ -993,9 +993,7 @@ installButton.addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', () => { installButton.hidden = true; });
 if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) installButton.hidden = true;
-if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js');
-}
+/* This archive page does not register a service worker. The installed app is the studio at the site root. */
 
 paintTemplates();
 applyTemplate(activeTemplate());
