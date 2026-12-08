@@ -18,6 +18,7 @@ export type FontToken =
   | 'manrope'
   | 'sora'
   | 'figtree'
+  | 'oxygen'
   | 'space'
   | 'archivo'
   | 'oswald'

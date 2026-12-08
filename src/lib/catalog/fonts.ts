@@ -24,6 +24,7 @@ export const FONTS: readonly FontChoice[] = [
   { id: 'manrope', name: 'Manrope', group: 'Sans', css: '"Manrope", "Segoe UI", sans-serif' },
   { id: 'sora', name: 'Sora', group: 'Sans', css: '"Sora", "Segoe UI", sans-serif' },
   { id: 'figtree', name: 'Figtree', group: 'Sans', css: '"Figtree", "Segoe UI", sans-serif' },
+  { id: 'oxygen', name: 'Oxygen', group: 'Sans', css: '"Oxygen", "Segoe UI", sans-serif' },
   { id: 'space', name: 'Space Grotesk', group: 'Sans', css: '"Space Grotesk", "Segoe UI", sans-serif' },
   { id: 'archivo', name: 'Archivo', group: 'Sans', css: '"Archivo", "Segoe UI", sans-serif' },
   { id: 'oswald', name: 'Oswald', group: 'Sans', css: '"Oswald", "Segoe UI", sans-serif' },

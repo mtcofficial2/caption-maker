@@ -14,6 +14,7 @@ Outfit — Copyright 2021 The Outfit Project Authors
 Manrope — Copyright 2019 The Manrope Project Authors
 Sora — Copyright 2019 The Sora Project Authors
 Figtree — Copyright 2022 The Figtree Project Authors
+Oxygen — Copyright 2012 The Oxygen Project Authors (https://github.com/googlefonts/oxygen)
 Space Grotesk — Copyright 2020 The Space Grotesk Project Authors
 Archivo — Copyright 2020 The Archivo Project Authors
 Oswald — Copyright 2016 The Oswald Project Authors
