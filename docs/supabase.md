@@ -19,7 +19,7 @@ Sign-in is an email magic link. The first time someone uses an email, that creat
 6. For a published build, set these at build time (they are public; they are not secret keys):
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   Copy `.env.example` to `.env` for local builds. For GitHub Pages, add the same names as Actions secrets. The workflow passes them into `npm run build`. If they are missing, the app still builds, and someone can paste the URL and public key into Sign in on that device.
+   The live site reads them from the committed `.env.production` file. GitHub Actions secrets with the same names override that file when they are set. An empty secret is ignored so it does not wipe the committed values. Copy `.env.example` to `.env` only for a local experiment against a different project.
 
 ## What sync does
 
