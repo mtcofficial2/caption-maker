@@ -7,7 +7,7 @@
   import Confirm from '#lib/components/Confirm.svelte';
   import { storageMessage } from '#lib/persist/db.js';
   import { importLegacyTemplates } from '#lib/persist/legacy.js';
-  import { loadPreferences, rememberProject } from '#lib/persist/preferences.js';
+  import { hydratePreferences, loadPreferences, rememberProject } from '#lib/persist/preferences.js';
   import { account } from '#lib/account/account.svelte.js';
   import { deleteProject, listProjects, listTemplates, putProject } from '#lib/persist/projects.js';
 
@@ -19,6 +19,7 @@
   let lastId = $state<string | null>(null);
 
   onMount(async () => {
+    await hydratePreferences();
     lastId = loadPreferences().lastProjectId;
     try {
       await importLegacyTemplates();
@@ -39,6 +40,8 @@
 
   async function reload() {
     try {
+      await hydratePreferences();
+      lastId = loadPreferences().lastProjectId;
       projects = await listProjects();
       templates = await listTemplates();
     } catch (error) {

@@ -1,10 +1,15 @@
-import { friendlyAuth, loadConfig, parseAccountConfig, saveConfig, clearConfig } from '#lib/account/config.js';
+import { friendlyAuth, hasSavedConfig, isEmail, loadConfig, parseAccountConfig, saveConfig, clearConfig } from '#lib/account/config.js';
 import { onNudge } from '#lib/account/nudge.js';
+import type { OAuthProviderName } from '#lib/account/providers.js';
+import { authProviders } from '#lib/account/providers.js';
+import { authCallbackUrlHere } from '#lib/account/redirect.js';
 import { accountClient, resetAccountClient, syncAccount } from '#lib/account/sync.js';
+import { hydratePreferences } from '#lib/persist/preferences.js';
 
 class AccountModel {
   email = $state<string | null>(null);
   configured = $state(false);
+  manualProject = $state(false);
   syncState = $state<'idle' | 'syncing' | 'synced' | 'error'>('idle');
   message = $state('');
   revision = $state(0);
@@ -20,6 +25,8 @@ class AccountModel {
   }
 
   async start() {
+    await hydratePreferences();
+    this.manualProject = hasSavedConfig();
     this.configured = loadConfig() !== null;
     const client = accountClient();
     this.stopListener?.();
@@ -52,51 +59,78 @@ class AccountModel {
     saveConfig(parsed.config);
     resetAccountClient();
     this.configured = true;
-    this.message = 'Project saved on this device. Create an account or sign in.';
+    this.manualProject = true;
+    this.message = 'Project saved on this device. Enter your email to get a sign-in link.';
     await this.start();
   }
 
-  async signIn(email: string, password: string) {
-    if (!checkPassword(email, password, (text) => (this.message = text))) return;
+  async sendMagicLink(email: string) {
+    if (!isEmail(email)) {
+      this.message = 'Enter a valid email address.';
+      return;
+    }
     const client = accountClient();
-    if (!client) return;
+    if (!client) {
+      this.message = 'Add the Supabase project before signing in.';
+      return;
+    }
     this.message = '';
-    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
-    if (error) this.message = friendlyAuth(error.message);
-  }
-
-  async signUp(email: string, password: string) {
-    if (!checkPassword(email, password, (text) => (this.message = text))) return;
-    const client = accountClient();
-    if (!client) return;
-    this.message = '';
-    const { data, error } = await client.auth.signUp({ email: email.trim(), password });
+    const { error } = await client.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo: authCallbackUrlHere(),
+        shouldCreateUser: true
+      }
+    });
     if (error) {
       this.message = friendlyAuth(error.message);
       return;
     }
-    if (!data.session) this.message = 'Check your email to confirm the account, then sign in.';
+    this.message = 'Check your email for a sign-in link, and open it in this browser.';
+  }
+
+  async signInWithProvider(provider: OAuthProviderName) {
+    if (!authProviders[provider]) {
+      this.message = 'That sign-in method is not turned on.';
+      return;
+    }
+    const client = accountClient();
+    if (!client) {
+      this.message = 'Add the Supabase project before signing in.';
+      return;
+    }
+    this.message = '';
+    const { error } = await client.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: authCallbackUrlHere() }
+    });
+    if (error) this.message = friendlyAuth(error.message);
   }
 
   async signOut() {
     const client = accountClient();
-    if (client) await client.auth.signOut();
-    this.email = null;
-    this.syncState = 'idle';
-    this.message = 'Signed out. Designs remain on this device and on the account.';
+    try {
+      if (client) await client.auth.signOut({ scope: 'local' });
+    } finally {
+      this.email = null;
+      this.syncState = 'idle';
+      this.message = 'Signed out on this device. Designs stay here and on the account.';
+    }
   }
 
   async changeProject() {
     const client = accountClient();
-    if (client) await client.auth.signOut();
+    if (client) await client.auth.signOut({ scope: 'local' });
     clearConfig();
     resetAccountClient();
-    this.configured = false;
+    this.configured = loadConfig() !== null;
+    this.manualProject = false;
     this.email = null;
     this.syncState = 'idle';
     this.message = '';
     this.stopListener?.();
     this.stopListener = null;
+    if (this.configured) await this.start();
   }
 
   async sync() {
@@ -119,24 +153,12 @@ class AccountModel {
         }
         if (result.changed) this.revision += 1;
         this.syncState = 'synced';
-        this.message = 'Designs on this device match your account.';
+        this.message = 'Designs and settings on this device match your account.';
       } while (this.again);
     } finally {
       this.syncing = false;
     }
   }
-}
-
-function checkPassword(email: string, password: string, report: (text: string) => void): boolean {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    report('Enter a valid email address.');
-    return false;
-  }
-  if (password.length < 8) {
-    report('Use at least 8 characters for the password.');
-    return false;
-  }
-  return true;
 }
 
 export const account = new AccountModel();

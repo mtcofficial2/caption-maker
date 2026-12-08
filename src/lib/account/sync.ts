@@ -1,9 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { friendlyAuth, loadConfig } from '#lib/account/config.js';
-import { isNewer, planMerge } from '#lib/account/merge.js';
+import { planMerge, planSettings, shouldApplyDeletion } from '#lib/account/merge.js';
+import { readSettings } from '#lib/account/settings.js';
 import { validateDesign } from '#lib/document/validate.js';
 import type { DesignDocument, UserTemplate } from '#lib/document/types.js';
 import { db } from '#lib/persist/db.js';
+import { loadPreferences, savePreferences } from '#lib/persist/preferences.js';
 import { putProject } from '#lib/persist/projects.js';
 
 const BUCKET = 'chameleon-assets';
@@ -23,6 +25,7 @@ export function accountClient(): SupabaseClient | null {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      flowType: 'pkce',
       storageKey: 'chameleon.auth.v1'
     }
   });
@@ -50,8 +53,9 @@ export async function syncAccount(): Promise<SyncResult> {
     const removed = await applyDeletions(supabase);
     const projectsChanged = await syncProjects(supabase, userId);
     const templatesChanged = await syncTemplates(supabase, userId);
+    const settingsChanged = await syncPreferences(supabase, userId);
     await syncAssets(supabase, userId);
-    return { ok: true, changed: removed || projectsChanged || templatesChanged };
+    return { ok: true, changed: removed || projectsChanged || templatesChanged || settingsChanged };
   } catch (caught) {
     const message = caught instanceof Error ? caught.message : 'The account could not be synced.';
     return { ok: false, error: friendlyAuth(message) };
@@ -89,7 +93,7 @@ async function applyDeletions(supabase: SupabaseClient): Promise<boolean> {
     if (row.entity === 'project') {
       const local = await db.projects.get(row.id);
       if (!local) continue;
-      if (isNewer(local.updatedAt, row.deleted_at)) {
+      if (!shouldApplyDeletion(local.updatedAt, row.deleted_at)) {
         const cleared = await supabase.from('deletions').delete().eq('entity', 'project').eq('id', row.id);
         fail(cleared.error);
         continue;
@@ -99,7 +103,7 @@ async function applyDeletions(supabase: SupabaseClient): Promise<boolean> {
     } else if (row.entity === 'template') {
       const local = await db.templates.get(row.id);
       if (!local) continue;
-      if (isNewer(local.updatedAt, row.deleted_at)) {
+      if (!shouldApplyDeletion(local.updatedAt, row.deleted_at)) {
         const cleared = await supabase.from('deletions').delete().eq('entity', 'template').eq('id', row.id);
         fail(cleared.error);
         continue;
@@ -191,6 +195,33 @@ async function syncTemplates(supabase: SupabaseClient, userId: string): Promise<
     changed = true;
   }
   return changed;
+}
+
+async function syncPreferences(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const local = loadPreferences();
+  const listed = await supabase.from('preferences').select('settings, updated_at').eq('user_id', userId).maybeSingle();
+  fail(listed.error);
+  const row = listed.data as { settings: unknown; updated_at: string } | null;
+  const remoteAt = row?.updated_at ?? null;
+  const action = planSettings(local.updatedAt, remoteAt);
+  if (action === 'upload') {
+    const saved = await supabase.from('preferences').upsert(
+      {
+        user_id: userId,
+        settings: { lastProjectId: local.lastProjectId },
+        updated_at: local.updatedAt
+      },
+      { onConflict: 'user_id' }
+    );
+    fail(saved.error);
+    return false;
+  }
+  if (action === 'download' && row) {
+    const settings = readSettings(row.settings);
+    savePreferences({ lastProjectId: settings.lastProjectId, updatedAt: row.updated_at }, false);
+    return true;
+  }
+  return false;
 }
 
 async function syncAssets(supabase: SupabaseClient, userId: string) {

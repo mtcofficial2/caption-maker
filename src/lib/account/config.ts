@@ -43,8 +43,19 @@ export function clearConfig() {
   localStorage.removeItem(KEY);
 }
 
+export function hasSavedConfig(): boolean {
+  return readSaved() !== null;
+}
+
+export function isEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
 export function friendlyAuth(message: string): string {
   const text = message.toLowerCase();
+  if (text.includes('otp') || text.includes('expired') || text.includes('email link')) return 'That sign-in link has expired. Request a new one.';
+  if (text.includes('rate') || text.includes('too many') || text.includes('once every')) return 'Too many emails were sent. Wait a minute and try again.';
+  if (text.includes('signups not allowed') || text.includes('signup is disabled')) return 'New accounts are turned off. Enable the Email provider in Supabase.';
   if (text.includes('invalid login') || text.includes('invalid credentials')) return 'That email or password does not match.';
   if (text.includes('already registered') || text.includes('already been registered')) return 'An account with that email already exists. Sign in instead.';
   if (text.includes('email not confirmed')) return 'Confirm the email, then sign in.';

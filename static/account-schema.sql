@@ -1,5 +1,6 @@
--- Run this once in the Supabase SQL editor.
--- It stores designs, templates, photos, and removals for each signed-in account.
+-- Same SQL as supabase/migrations/20261208120000_account_sync.sql.
+-- The app can copy this file into the Supabase SQL editor.
+-- Safe to run again. Auth users live in auth.users, which Supabase manages.
 
 create table if not exists public.projects (
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -33,10 +34,17 @@ create table if not exists public.deletions (
   primary key (user_id, entity, id)
 );
 
+create table if not exists public.preferences (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  settings jsonb not null,
+  updated_at timestamptz not null
+);
+
 alter table public.projects enable row level security;
 alter table public.templates enable row level security;
 alter table public.assets enable row level security;
 alter table public.deletions enable row level security;
+alter table public.preferences enable row level security;
 
 drop policy if exists projects_own on public.projects;
 create policy projects_own on public.projects
@@ -62,7 +70,13 @@ create policy deletions_own on public.deletions
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
-grant select, insert, update, delete on public.projects, public.templates, public.assets, public.deletions to authenticated;
+drop policy if exists preferences_own on public.preferences;
+create policy preferences_own on public.preferences
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.projects, public.templates, public.assets, public.deletions, public.preferences to authenticated;
 
 insert into storage.buckets (id, name, public)
 values ('chameleon-assets', 'chameleon-assets', false)
