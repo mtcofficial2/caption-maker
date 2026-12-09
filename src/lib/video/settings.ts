@@ -1,13 +1,13 @@
 import { heightForAspect } from '#lib/catalog/presets.js';
-import type { VideoSettings } from '#lib/document/types.js';
+import type { FrameStyle, VideoSettings } from '#lib/document/types.js';
 
 export type { VideoSettings };
 
 export const VIDEO_ASPECTS = ['9/16', '4/5', '1/1'] as const;
 export type VideoAspect = (typeof VIDEO_ASPECTS)[number];
-export const SOCIALS = ['facebook', 'tiktok', 'instagram', 'x', 'youtube'] as const;
+export const SOCIALS = ['facebook', 'tiktok', 'instagram', 'x', 'youtube', 'whatsapp'] as const;
 export type SocialId = (typeof SOCIALS)[number];
-export const MAX_EXPORT_SECONDS = 45;
+export const MAX_EXPORT_SECONDS = 180;
 export const VIDEO_FPS = 30;
 
 export type SocialFlags = Record<SocialId, boolean>;
@@ -15,10 +15,11 @@ export type SocialFlags = Record<SocialId, boolean>;
 export type ChromeBox = { x: number; y: number; w: number; h: number };
 
 export type ChromeLayout = {
+  style: FrameStyle;
   margin: number;
   brand: ChromeBox;
   date: ChromeBox;
-  frame: ChromeBox & { radius: number; gap: number };
+  frame: ChromeBox & { radius: number; gap: number; stroke: number };
   gradientTop: number;
   bug: { right: number; bottom: number; h: number };
 };
@@ -29,15 +30,20 @@ export function defaultVideoSettings(today = new Date()): VideoSettings {
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
   return {
+    frame: 'newsroom',
     showBrand: true,
     brandName: 'Chameleon',
     showDate: true,
     date: `${today.getFullYear()}-${month}-${day}`,
+    dateStrip: '#0750ad',
+    dateInk: '#141820',
     showFrame: true,
-    gradient: 72,
+    gradient: 78,
     showBug: true,
     footerText: 'Chameleon',
-    socials: { facebook: true, tiktok: true, instagram: true, x: true, youtube: false },
+    socials: { facebook: true, tiktok: true, instagram: true, x: true, youtube: true, whatsapp: true },
+    captionX: 0.5,
+    captionY: 0.7,
     trimStart: 0,
     trimEnd: 0,
     sourceDuration: 0
@@ -52,25 +58,48 @@ export function videoOutputSize(aspect: string): { width: number; height: number
   return { width, height };
 }
 
-export function chromeLayout(width: number, height: number): ChromeLayout {
-  const margin = Math.round(width * 0.046);
-  const chipH = Math.round(width * 0.042);
-  const dateW = Math.round(width * 0.3);
-  const brandW = Math.round(width * 0.4);
+export function chromeLayout(width: number, height: number, frame: FrameStyle = 'newsroom'): ChromeLayout {
+  if (frame === 'minimal') {
+    const margin = Math.round(width * 0.046);
+    const chipH = Math.round(width * 0.042);
+    const dateW = Math.round(width * 0.3);
+    return {
+      style: 'minimal',
+      margin,
+      brand: { x: margin, y: margin, w: Math.round(width * 0.4), h: chipH },
+      date: { x: width - margin - dateW, y: margin, w: dateW, h: chipH },
+      frame: {
+        x: Math.round(margin * 0.55),
+        y: Math.round(margin * 0.55),
+        w: width - Math.round(margin * 1.1),
+        h: height - Math.round(margin * 1.1),
+        radius: Math.round(width * 0.02),
+        gap: Math.round(width * 0.11),
+        stroke: Math.max(1.5, width * 0.0018)
+      },
+      gradientTop: Math.round(height * 0.58),
+      bug: { right: margin, bottom: Math.round(margin * 0.72), h: chipH }
+    };
+  }
+  const margin = Math.round(width * 0.04);
+  const dateW = Math.round(width * 0.155);
+  const dateH = Math.round(width * 0.2);
   return {
+    style: 'newsroom',
     margin,
-    brand: { x: margin, y: margin, w: brandW, h: chipH },
-    date: { x: width - margin - dateW, y: margin, w: dateW, h: chipH },
+    brand: { x: margin, y: margin + Math.round(width * 0.012), w: Math.round(width * 0.48), h: Math.round(width * 0.11) },
+    date: { x: width - margin - dateW, y: margin + Math.round(width * 0.02), w: dateW, h: dateH },
     frame: {
-      x: Math.round(margin * 0.55),
-      y: Math.round(margin * 0.55),
-      w: width - Math.round(margin * 1.1),
-      h: height - Math.round(margin * 1.1),
-      radius: Math.round(width * 0.02),
-      gap: Math.round(width * 0.11)
+      x: margin,
+      y: margin,
+      w: width - margin * 2,
+      h: height - margin * 2,
+      radius: Math.round(width * 0.028),
+      gap: Math.round(width * 0.2),
+      stroke: Math.round((width * 5) / 1080)
     },
-    gradientTop: Math.round(height * 0.58),
-    bug: { right: margin, bottom: Math.round(margin * 0.72), h: chipH }
+    gradientTop: Math.round(height * 0.66),
+    bug: { right: margin, bottom: Math.round(margin * 0.9), h: Math.round(width * 0.052) }
   };
 }
 
@@ -83,6 +112,13 @@ export function formatDateChip(iso: string): { day: string; month: string; year:
   return { day: String(day).padStart(2, '0'), month: MONTHS[month - 1], year: match[1] };
 }
 
+export function formatClock(seconds: number): string {
+  const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  const minutes = Math.floor(safe / 60);
+  const rest = safe - minutes * 60;
+  return `${String(minutes).padStart(2, '0')}:${rest.toFixed(1).padStart(4, '0')}`;
+}
+
 export function clampTrim(start: number, end: number, duration: number): { start: number; end: number; limited: boolean } {
   const length = Number.isFinite(duration) ? Math.max(0, duration) : 0;
   const from = Math.max(0, Math.min(start, length));
@@ -91,6 +127,59 @@ export function clampTrim(start: number, end: number, duration: number): { start
   const limited = to - from > MAX_EXPORT_SECONDS;
   if (limited) to = from + MAX_EXPORT_SECONDS;
   return { start: from, end: to, limited };
+}
+
+export function placeCaption(frameW: number, frameH: number, cardW: number, cardH: number, x: number, y: number) {
+  const left = x * frameW - cardW / 2;
+  const top = y * frameH - cardH / 2;
+  return {
+    left: Math.max(0, Math.min(left, Math.max(0, frameW - cardW))),
+    top: Math.max(0, Math.min(top, Math.max(0, frameH - cardH)))
+  };
+}
+
+export function snapCaption(x: number, y: number, cardW: number, cardH: number, frameW: number, frameH: number) {
+  const tolX = frameW * 0.018;
+  const tolY = frameH * 0.018;
+  const safe = frameW * 0.04;
+  let cx = x * frameW;
+  let cy = y * frameH;
+  const guides: string[] = [];
+  const halfW = cardW / 2;
+  const halfH = cardH / 2;
+  if (Math.abs(cx - frameW / 2) < tolX) {
+    cx = frameW / 2;
+    guides.push('cx');
+  }
+  if (Math.abs(cy - frameH / 2) < tolY) {
+    cy = frameH / 2;
+    guides.push('cy');
+  }
+  if (Math.abs(cx - halfW - safe) < tolX) {
+    cx = safe + halfW;
+    guides.push('left');
+  }
+  if (Math.abs(cx + halfW - (frameW - safe)) < tolX) {
+    cx = frameW - safe - halfW;
+    guides.push('right');
+  }
+  if (Math.abs(cy - halfH - safe) < tolY) {
+    cy = safe + halfH;
+    guides.push('top');
+  }
+  if (Math.abs(cy + halfH - (frameH - safe)) < tolY) {
+    cy = frameH - safe - halfH;
+    guides.push('bottom');
+  }
+  return { x: cx / frameW, y: cy / frameH, guides };
+}
+
+function hexColor(value: unknown, fallback: string) {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback;
+}
+
+function unit(value: unknown, fallback: number) {
+  return typeof value === 'number' && value >= 0 && value <= 1 ? value : fallback;
 }
 
 export function readVideoSettings(value: unknown, today = new Date()): VideoSettings {
@@ -107,15 +196,20 @@ export function readVideoSettings(value: unknown, today = new Date()): VideoSett
   const date = typeof row.date === 'string' && formatDateChip(row.date) ? row.date : base.date;
   const gradient = typeof row.gradient === 'number' && row.gradient >= 0 && row.gradient <= 100 ? row.gradient : base.gradient;
   return {
+    frame: row.frame === 'minimal' ? 'minimal' : 'newsroom',
     showBrand: row.showBrand !== false,
     brandName: typeof row.brandName === 'string' && row.brandName.trim() ? row.brandName.slice(0, 40) : base.brandName,
     showDate: row.showDate !== false,
     date,
+    dateStrip: hexColor(row.dateStrip, base.dateStrip),
+    dateInk: hexColor(row.dateInk, base.dateInk),
     showFrame: row.showFrame !== false,
     gradient,
     showBug: row.showBug !== false,
     footerText: typeof row.footerText === 'string' ? row.footerText.slice(0, 40) : base.footerText,
     socials,
+    captionX: unit(row.captionX, base.captionX),
+    captionY: unit(row.captionY, base.captionY),
     trimStart: typeof row.trimStart === 'number' && row.trimStart >= 0 ? row.trimStart : 0,
     trimEnd: typeof row.trimEnd === 'number' && row.trimEnd >= 0 ? row.trimEnd : 0,
     sourceDuration: typeof row.sourceDuration === 'number' && row.sourceDuration >= 0 ? row.sourceDuration : 0

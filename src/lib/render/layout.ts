@@ -31,7 +31,10 @@ export function cardWidthOf(doc: DesignDocument): number {
 
 export function cardRoom(doc: DesignDocument): number | null {
   if (doc.canvas.mode !== 'fixed' || !doc.canvas.height) return null;
-  const top = (doc.canvas.height * doc.overlay.topPercent) / 100;
+  const top =
+    doc.kind === 'video' && doc.video
+      ? Math.max(0, doc.video.captionY * doc.canvas.height - doc.canvas.height * 0.18)
+      : (doc.canvas.height * doc.overlay.topPercent) / 100;
   const bottom = Math.round(doc.canvas.width * 0.08);
   return Math.max(48, doc.canvas.height - top - bottom);
 }

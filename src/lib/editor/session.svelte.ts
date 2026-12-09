@@ -226,6 +226,17 @@ export class EditorSession {
     });
   }
 
+  setCaption(x: number, y: number) {
+    this.commit('caption-pos', (draft) => {
+      const video = draft.video ?? defaultVideoSettings();
+      draft.video = {
+        ...video,
+        captionX: Math.max(0, Math.min(1, x)),
+        captionY: Math.max(0, Math.min(1, y))
+      };
+    });
+  }
+
   setAsset(id: string | null) {
     this.commit('photo', (draft) => {
       if (draft.canvas.background.type === 'image') draft.canvas.background.assetId = id;

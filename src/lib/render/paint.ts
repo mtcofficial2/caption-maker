@@ -203,8 +203,15 @@ export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, ima
 export function paintCaptionOnFrame(context: CanvasRenderingContext2D, doc: DesignDocument, measurer: Measurer) {
   const card = measureCard(doc, measurer);
   const frame = frameSize(doc, card);
-  const left = (frame.width - card.width) / 2;
-  const top = (frame.height * doc.overlay.topPercent) / 100;
+  const placed =
+    doc.kind === 'video' && doc.video
+      ? {
+          left: doc.video.captionX * frame.width - card.width / 2,
+          top: doc.video.captionY * frame.height - card.height / 2
+        }
+      : { left: (frame.width - card.width) / 2, top: (frame.height * doc.overlay.topPercent) / 100 };
+  const left = Math.max(0, Math.min(placed.left, Math.max(0, frame.width - card.width)));
+  const top = Math.max(0, Math.min(placed.top, Math.max(0, frame.height - card.height)));
   context.save();
   context.translate(left, top);
   if (doc.overlay.shadow) {
@@ -221,6 +228,7 @@ export function paintCaptionOnFrame(context: CanvasRenderingContext2D, doc: Desi
   context.restore();
   const tag = blockByRole(doc, 'tagline');
   if (tag) paintTagline(context, tag, frame.width, frame.height, measurer);
+  return { left, top, width: card.width, height: card.height };
 }
 
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {

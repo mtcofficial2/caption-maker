@@ -2,10 +2,11 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { ensureFonts } from '#lib/catalog/fonts.js';
+  import SocialMark from '#lib/components/SocialMark.svelte';
   import type { EditorSession } from '#lib/editor/session.svelte.js';
   import { db } from '#lib/persist/db.js';
-  import { drawFitted, paintVideoChrome } from '#lib/video/chrome.js';
-  import { videoOutputSize } from '#lib/video/settings.js';
+  import { drawFitted, paintVideoChrome, type IconSlot } from '#lib/video/chrome.js';
+  import { clampTrim, formatClock, MAX_EXPORT_SECONDS, snapCaption, videoOutputSize } from '#lib/video/settings.js';
 
   let { session, children }: { session: EditorSession; children?: Snippet } = $props();
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -18,19 +19,29 @@
   let objectUrl = '';
   let abort: AbortController | null = null;
   let raf = 0;
+  let logo = $state<HTMLImageElement | null>(null);
+  let logoUrl = '';
+  let frames = $state<string[]>([]);
+  let cardRect = $state({ left: 0, top: 0, width: 0, height: 0 });
+  let icons = $state<IconSlot[]>([]);
+  let guides = $state<string[]>([]);
+  let pointers = new Map<number, { x: number; y: number }>();
+  let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
+  let pinch: { dist: number; width: number } | null = null;
 
-  function output() {
-    return videoOutputSize(session.doc.canvas.aspectRatio ?? '9/16');
-  }
+  const outputSize = $derived(videoOutputSize(session.doc.canvas.aspectRatio ?? '9/16'));
+  const duration = $derived(video?.duration && Number.isFinite(video.duration) ? video.duration : session.doc.video?.sourceDuration || 0);
+  const selection = $derived(clampTrim(session.doc.video?.trimStart ?? 0, session.doc.video?.trimEnd ?? 0, duration));
+  const span = $derived(Math.max(0.1, selection.end - selection.start));
 
   function fit() {
     const target = canvas;
     const studio = target?.closest('.studio');
     if (!(studio instanceof HTMLElement) || !target) return;
-    const { width, height } = output();
+    const { width, height } = outputSize;
     const stacked = window.matchMedia('(max-width: 860px)').matches;
     const viewportH = document.documentElement.clientHeight;
-    const maxH = Math.max(220, stacked ? Math.min(viewportH * 0.62, viewportH - 220) : Math.min(viewportH * 0.74, viewportH - 180));
+    const maxH = Math.max(220, stacked ? Math.min(viewportH * 0.58, viewportH - 280) : Math.min(viewportH * 0.68, viewportH - 240));
     const maxW = Math.max(160, studio.clientWidth - 48);
     let display = maxH * (width / height);
     if (display > maxW) display = maxW;
@@ -41,7 +52,7 @@
     const target = canvas;
     const source = video;
     if (!target || !source) return;
-    const { width, height } = output();
+    const { width, height } = outputSize;
     if (target.width !== width) target.width = width;
     if (target.height !== height) target.height = height;
     const context = target.getContext('2d');
@@ -53,13 +64,29 @@
       drawFitted(context, source, width, height, background.fit, background.focus);
     }
     const elapsed = source.paused || !source.src ? 1 : source.currentTime;
-    paintVideoChrome(context, session.doc, width, height, elapsed);
+    const painted = paintVideoChrome(context, session.doc, width, height, elapsed, { logo, drawIcons: false });
+    cardRect = painted.card;
+    icons = painted.icons;
   }
 
   function loop() {
     cancelAnimationFrame(raf);
     paint();
     if (video && !video.paused && !video.ended) raf = requestAnimationFrame(loop);
+  }
+
+  function rememberLogo(blob: Blob | undefined) {
+    if (logoUrl) URL.revokeObjectURL(logoUrl);
+    logoUrl = '';
+    logo = null;
+    if (!blob) return;
+    const img = new Image();
+    logoUrl = URL.createObjectURL(blob);
+    img.onload = () => {
+      logo = img;
+      paint();
+    };
+    img.src = logoUrl;
   }
 
   async function attach(blob: Blob) {
@@ -76,12 +103,66 @@
       playing = false;
       paint();
     }
+    void buildStrip(blob);
+  }
+
+  async function buildStrip(blob: Blob) {
+    const probe = document.createElement('video');
+    probe.muted = true;
+    probe.playsInline = true;
+    probe.preload = 'auto';
+    const url = URL.createObjectURL(blob);
+    probe.src = url;
+    probe.setAttribute('style', 'position:fixed;width:2px;height:2px;opacity:0');
+    document.body.appendChild(probe);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        probe.onloadeddata = () => resolve();
+        probe.onerror = () => reject(new Error('strip'));
+      });
+      const length = probe.duration || 0;
+      if (!length) return;
+      const count = 6;
+      const next: string[] = [];
+      const sample = document.createElement('canvas');
+      sample.width = 96;
+      sample.height = 128;
+      const context = sample.getContext('2d');
+      if (!context) return;
+      for (let index = 0; index < count; index += 1) {
+        const time = (length * (index + 0.5)) / count;
+        await new Promise<void>((resolve) => {
+          const done = () => {
+            probe.removeEventListener('seeked', done);
+            resolve();
+          };
+          probe.addEventListener('seeked', done);
+          probe.currentTime = Math.min(time, Math.max(0, length - 0.05));
+        });
+        context.drawImage(probe, 0, 0, sample.width, sample.height);
+        next.push(sample.toDataURL('image/jpeg', 0.6));
+      }
+      frames = next;
+    } catch {
+      frames = [];
+    } finally {
+      probe.remove();
+      URL.revokeObjectURL(url);
+    }
   }
 
   async function upload(file: File | null) {
     if (!file) return;
     try {
-      await db.clips.put({ projectId: session.doc.id, blob: file, type: file.type || 'video/mp4', duration: 0 });
+      const previous = await db.clips.get(session.doc.id);
+      await db.clips.put({
+        projectId: session.doc.id,
+        blob: file,
+        type: file.type || 'video/mp4',
+        duration: 0,
+        logo: previous?.logo
+      });
+      rememberLogo(previous?.logo);
       await attach(file);
       session.exportState = 'Video stays on this device.';
     } catch {
@@ -89,9 +170,23 @@
     }
   }
 
+  async function uploadLogo(file: File | null) {
+    if (!file) return;
+    const previous = await db.clips.get(session.doc.id);
+    await db.clips.put({
+      projectId: session.doc.id,
+      blob: previous?.blob ?? new Blob(),
+      type: previous?.type ?? '',
+      duration: previous?.duration ?? 0,
+      logo: file
+    });
+    rememberLogo(file);
+  }
+
   function toggle() {
     if (!video?.src) return;
     if (video.paused) {
+      video.loop = true;
       void video.play();
       playing = true;
       loop();
@@ -102,10 +197,114 @@
     }
   }
 
+  function playSelection() {
+    if (!video?.src) return;
+    video.loop = false;
+    const end = selection.end;
+    const begin = () => {
+      void video?.play();
+      const watch = () => {
+        if (!video) return;
+        if (video.currentTime >= end - 0.04) {
+          video.pause();
+          video.loop = true;
+          return;
+        }
+        requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+    };
+    video.addEventListener('seeked', begin, { once: true });
+    video.currentTime = selection.start;
+  }
+
+  function nudge(edge: 'start' | 'end', delta: number) {
+    const start = session.doc.video?.trimStart ?? 0;
+    const storedEnd = session.doc.video?.trimEnd ?? 0;
+    const end = storedEnd > 0 ? storedEnd : duration;
+    if (edge === 'start') session.setVideo('trimStart', Math.max(0, Math.min(start + delta, end - 0.1)));
+    else session.setVideo('trimEnd', Math.max(start + 0.1, Math.min(duration || end, end + delta)));
+  }
+
+  function timeFromPointer(event: PointerEvent, track: HTMLElement) {
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    return ratio * (duration || 0);
+  }
+
+  function onHandle(edge: 'start' | 'end', event: PointerEvent) {
+    const track = (event.currentTarget as HTMLElement).parentElement;
+    if (!track) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const move = (ev: PointerEvent) => {
+      const time = timeFromPointer(ev, track);
+      const start = session.doc.video?.trimStart ?? 0;
+      const storedEnd = session.doc.video?.trimEnd ?? 0;
+      const end = storedEnd > 0 ? storedEnd : duration;
+      if (edge === 'start') session.setVideo('trimStart', Math.max(0, Math.min(time, end - 0.1)));
+      else session.setVideo('trimEnd', Math.max(start + 0.1, Math.min(duration || time, time)));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  function onCaptionDown(event: PointerEvent) {
+    const node = event.currentTarget as HTMLElement;
+    node.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { dist: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), width: session.doc.overlay.widthPercent };
+      drag = null;
+      return;
+    }
+    drag = {
+      id: event.pointerId,
+      ox: event.clientX,
+      oy: event.clientY,
+      cx: session.doc.video?.captionX ?? 0.5,
+      cy: session.doc.video?.captionY ?? 0.7
+    };
+  }
+
+  function onCaptionMove(event: PointerEvent) {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y));
+      session.setWidthPercent(Math.max(60, Math.min(94, Math.round(pinch.width * (dist / pinch.dist)))));
+      return;
+    }
+    if (!drag || event.pointerId !== drag.id || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const snapped = snapCaption(
+      drag.cx + (event.clientX - drag.ox) / rect.width,
+      drag.cy + (event.clientY - drag.oy) / rect.height,
+      cardRect.width,
+      cardRect.height,
+      outputSize.width,
+      outputSize.height
+    );
+    guides = snapped.guides;
+    session.setCaption(snapped.x, snapped.y);
+  }
+
+  function onCaptionUp(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (drag?.id === event.pointerId) drag = null;
+    if (pointers.size === 0) guides = [];
+  }
+
   export async function download() {
     if (busy) return;
     const clip = await db.clips.get(session.doc.id);
-    if (!clip) {
+    if (!clip?.blob?.size) {
       session.exportState = 'Upload a video first.';
       return;
     }
@@ -119,6 +318,7 @@
       const result = await exportVideo({
         doc: $state.snapshot(session.doc),
         file: clip.blob,
+        logo: clip.logo,
         signal: abort.signal,
         onProgress: (value) => {
           progress = value;
@@ -152,8 +352,9 @@
     window.addEventListener('resize', fit);
     fit();
     void db.clips.get(session.doc.id).then((clip) => {
-      if (clip) void attach(clip.blob);
+      if (clip?.blob?.size) void attach(clip.blob);
       else paint();
+      rememberLogo(clip?.logo);
     });
     return () => {
       cancelAnimationFrame(raf);
@@ -161,6 +362,7 @@
       window.removeEventListener('resize', fit);
       abort?.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (logoUrl) URL.revokeObjectURL(logoUrl);
     };
   });
 
@@ -172,15 +374,15 @@
     session.doc.canvas;
     const target = canvas;
     if (!target) return;
-    let cancel = false;
+    let cancelPaint = false;
     void ensureFonts(session.doc).then(() => {
-      if (!cancel) {
+      if (!cancelPaint) {
         fit();
         paint();
       }
     });
     return () => {
-      cancel = true;
+      cancelPaint = true;
     };
   });
 </script>
@@ -188,7 +390,7 @@
 <section class="panel stage" aria-label="Video preview">
   <div class="stage-head">
     <h2>Preview</h2>
-    <p class="meta">{output().width} × {output().height}</p>
+    <p class="meta">{outputSize.width} × {outputSize.height}</p>
   </div>
   <div class="checker frame">
     <video
@@ -209,7 +411,92 @@
         playing = false;
       }}
     ></video>
-    <canvas bind:this={canvas} class="preview" style:width={fitted} style:max-width="100%" style:height="auto" aria-label="Video preview"></canvas>
+    <div class="video-screen" style:width={fitted}>
+      <canvas bind:this={canvas} class="preview" aria-label="Video preview"></canvas>
+      <div class="video-overlay">
+        {#each icons as icon (icon.id)}
+          <span
+            class="badge-slot"
+            style:left="{(icon.cx - icon.r) / outputSize.width * 100}%"
+            style:top="{(icon.cy - icon.r) / outputSize.height * 100}%"
+            style:width="{icon.r * 2 / outputSize.width * 100}%"
+          >
+            <SocialMark id={icon.id} />
+          </span>
+        {/each}
+        {#if guides.includes('cx') || guides.includes('left') || guides.includes('right')}
+          <span class="snap-line vertical" style:left={guides.includes('left') ? '4%' : guides.includes('right') ? '96%' : '50%'}></span>
+        {/if}
+        {#if guides.includes('cy') || guides.includes('top') || guides.includes('bottom')}
+          <span class="snap-line horizontal" style:top={guides.includes('top') ? '4%' : guides.includes('bottom') ? '96%' : '50%'}></span>
+        {/if}
+        {#if cardRect.width > 0}
+          <div
+            class="caption-hit"
+            role="button"
+            tabindex="0"
+            style:left="{cardRect.left / outputSize.width * 100}%"
+            style:top="{cardRect.top / outputSize.height * 100}%"
+            style:width="{cardRect.width / outputSize.width * 100}%"
+            style:height="{cardRect.height / outputSize.height * 100}%"
+            aria-label="Drag the caption"
+            onpointerdown={onCaptionDown}
+            onpointermove={onCaptionMove}
+            onpointerup={onCaptionUp}
+            onpointercancel={onCaptionUp}
+          ></div>
+        {/if}
+      </div>
+    </div>
+  </div>
+  <div class="trimmer" aria-label="Trim">
+    <div class="trim-readout">
+      <span>{formatClock(selection.start)}</span>
+      <span>{formatClock(span)} selected</span>
+      <span>{formatClock(selection.end)}</span>
+    </div>
+    <div class="trim-track">
+      {#if frames.length}
+        <div class="trim-film" aria-hidden="true">
+          {#each frames as frame, index (`frame-${index}`)}
+            <img src={frame} alt="" />
+          {/each}
+        </div>
+      {/if}
+      <div
+        class="trim-window"
+        style:left="{duration ? selection.start / duration * 100 : 0}%"
+        style:right="{duration ? (1 - selection.end / duration) * 100 : 0}%"
+      ></div>
+      <button
+        type="button"
+        class="trim-handle start"
+        style:left="{duration ? selection.start / duration * 100 : 0}%"
+        aria-label="Trim start"
+        onpointerdown={(event) => onHandle('start', event)}
+      ></button>
+      <button
+        type="button"
+        class="trim-handle end"
+        style:left="{duration ? selection.end / duration * 100 : 100}%"
+        aria-label="Trim end"
+        onpointerdown={(event) => onHandle('end', event)}
+      ></button>
+    </div>
+    <div class="trim-actions">
+      <button type="button" class="ghost" onclick={() => nudge('start', -0.1)} aria-label="Start earlier">Start −</button>
+      <button type="button" class="ghost" onclick={() => nudge('start', 0.1)} aria-label="Start later">Start +</button>
+      <button type="button" class="ghost" onclick={playSelection} disabled={!hasClip}>Play selection</button>
+      <button type="button" class="ghost" onclick={() => nudge('end', -0.1)} aria-label="End earlier">End −</button>
+      <button type="button" class="ghost" onclick={() => nudge('end', 0.1)} aria-label="End later">End +</button>
+    </div>
+    <p class="hint">
+      {#if selection.limited}
+        This selection is longer than {formatClock(MAX_EXPORT_SECONDS)}. Export keeps the first {formatClock(MAX_EXPORT_SECONDS)}.
+      {:else}
+        Drag the handles to choose the part that exports. The caption can be dragged on the picture.
+      {/if}
+    </p>
   </div>
   <div class="video-tools">
     <label class="file-btn">
@@ -224,6 +511,18 @@
         }}
       />
     </label>
+    <label class="file-btn">
+      Logo
+      <input
+        type="file"
+        accept="image/*"
+        hidden
+        onchange={(event) => {
+          void uploadLogo(event.currentTarget.files?.[0] ?? null);
+          event.currentTarget.value = '';
+        }}
+      />
+    </label>
     <button type="button" class="ghost" onclick={toggle} disabled={!hasClip}>{playing ? 'Pause' : 'Play'}</button>
     {#if busy}
       <progress class="video-progress" value={progress} max="1">{Math.round(progress * 100)}%</progress>
@@ -231,7 +530,7 @@
     {/if}
   </div>
   <p class="preview-note">
-    <span class="hint">The video stays on this device. The caption uses the same card as a photo graphic.</span>
+    <span class="hint">Drag the caption anywhere. Pinch it, or use Caption width in Settings, to scale it.</span>
   </p>
   {@render children?.()}
 </section>

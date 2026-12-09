@@ -67,18 +67,24 @@ export type VideoBackground = {
 
 export type Background = { type: 'transparent' } | { type: 'solid'; color: string } | ImageBackground | VideoBackground;
 
-export type SocialId = 'facebook' | 'tiktok' | 'instagram' | 'x' | 'youtube';
+export type SocialId = 'facebook' | 'tiktok' | 'instagram' | 'x' | 'youtube' | 'whatsapp';
+export type FrameStyle = 'newsroom' | 'minimal';
 
 export type VideoSettings = {
+  frame: FrameStyle;
   showBrand: boolean;
   brandName: string;
   showDate: boolean;
   date: string;
+  dateStrip: string;
+  dateInk: string;
   showFrame: boolean;
   gradient: number;
   showBug: boolean;
   footerText: string;
   socials: Record<SocialId, boolean>;
+  captionX: number;
+  captionY: number;
   trimStart: number;
   trimEnd: number;
   sourceDuration: number;

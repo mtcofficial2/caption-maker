@@ -19,6 +19,7 @@ export type ClipRecord = {
   blob: Blob;
   type: string;
   duration: number;
+  logo?: Blob;
 };
 
 export class ChameleonDB extends Dexie {

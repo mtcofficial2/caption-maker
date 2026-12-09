@@ -1,7 +1,9 @@
 <script lang="ts">
   import { FONT_GROUPS, FONTS, fontStack } from '#lib/catalog/fonts.js';
   import { CARD_HEADLINE, CARD_PUBLICATION, CARD_WIDTHS, PALETTES, PHOTO_HEADLINE, PHOTO_PUBLICATION, ASPECTS } from '#lib/catalog/presets.js';
+  import SocialMark from '#lib/components/SocialMark.svelte';
   import { SOCIALS, VIDEO_ASPECTS } from '#lib/video/settings.js';
+  import { SOCIAL_LABELS } from '#lib/video/icons.js';
   import { createId, nowIso } from '#lib/document/id.js';
   import { normalizeHex } from '#lib/document/color.js';
   import type { BlockRole, DesignDocument, UserTemplate } from '#lib/document/types.js';
@@ -356,6 +358,13 @@
   {#if session.doc.kind === 'video' && video}
     <details class="section" open>
       <summary>Video</summary>
+      <div class="field">
+        <label for="frameStyle">Frame</label>
+        <select id="frameStyle" value={video.frame} onchange={(event) => session.setVideo('frame', event.currentTarget.value === 'minimal' ? 'minimal' : 'newsroom')}>
+          <option value="newsroom">Newsroom</option>
+          <option value="minimal">Minimal</option>
+        </select>
+      </div>
       <label class="check"><input type="checkbox" checked={video.showBrand} onchange={(event) => session.setVideo('showBrand', event.currentTarget.checked)} /> Brand mark</label>
       <div class="field">
         <label for="brandName">Brand name</label>
@@ -365,6 +374,14 @@
       <div class="field">
         <label for="videoDate">Date</label>
         <input id="videoDate" type="date" value={video.date} oninput={(event) => session.setVideo('date', event.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <label for="dateStrip">Date strip</label>
+        <input id="dateStrip" type="color" value={video.dateStrip} oninput={(event) => session.setVideo('dateStrip', event.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <label for="dateInk">Date text</label>
+        <input id="dateInk" type="color" value={video.dateInk} oninput={(event) => session.setVideo('dateInk', event.currentTarget.value)} />
       </div>
       <label class="check"><input type="checkbox" checked={video.showFrame} onchange={(event) => session.setVideo('showFrame', event.currentTarget.checked)} /> Frame</label>
       <div class="field">
@@ -382,9 +399,10 @@
       <div class="field">
         <span class="field-label">Social marks</span>
         {#each SOCIALS as id (id)}
-          <label class="check">
+          <label class="check social-choice">
             <input type="checkbox" checked={video.socials[id]} onchange={(event) => session.setSocial(id, event.currentTarget.checked)} />
-            {id === 'x' ? 'X' : id === 'tiktok' ? 'TikTok' : id[0].toUpperCase() + id.slice(1)}
+            <SocialMark {id} />
+            {SOCIAL_LABELS[id]}
           </label>
         {/each}
       </div>
@@ -397,15 +415,8 @@
           </select>
         </div>
       {/if}
-      <div class="field">
-        <label for="trimStart">Start (seconds)</label>
-        <input id="trimStart" type="number" min="0" step="0.1" value={video.trimStart} oninput={(event) => session.setVideo('trimStart', Number(event.currentTarget.value) || 0)} />
-      </div>
-      <div class="field">
-        <label for="trimEnd">End (seconds, 0 uses the file)</label>
-        <input id="trimEnd" type="number" min="0" step="0.1" value={video.trimEnd} oninput={(event) => session.setVideo('trimEnd', Number(event.currentTarget.value) || 0)} />
-        <p class="hint">Exports stop at 45 seconds. The video file is not uploaded with the account.</p>
-      </div>
+      <button type="button" class="ghost" onclick={() => session.setCaption(0.5, 0.7)}>Reset position</button>
+      <p class="hint">Trim the clip under the preview. Export keeps at most 3 minutes of the selection. The video file stays on this device.</p>
     </details>
   {/if}
 

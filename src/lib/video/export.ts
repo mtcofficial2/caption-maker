@@ -13,6 +13,7 @@ export type ExportResult = {
 export type ExportJob = {
   doc: DesignDocument;
   file: Blob;
+  logo?: Blob | null;
   signal: AbortSignal;
   onProgress: (value: number) => void;
 };
@@ -57,14 +58,36 @@ async function loadVideo(file: Blob) {
   return video;
 }
 
-function paintFrame(context: CanvasRenderingContext2D, video: HTMLVideoElement, doc: DesignDocument, width: number, height: number, elapsed: number) {
+function paintFrame(
+  context: CanvasRenderingContext2D,
+  video: HTMLVideoElement,
+  doc: DesignDocument,
+  width: number,
+  height: number,
+  elapsed: number,
+  logo: CanvasImageSource | null
+) {
   const background = doc.canvas.background;
   const fit = background.type === 'video' ? background.fit : 'cover';
   const focus = background.type === 'video' ? background.focus : { x: 0.5, y: 0.5 };
   context.fillStyle = background.type === 'video' ? background.fallback : '#101216';
   context.fillRect(0, 0, width, height);
   if (video.readyState >= 2 && video.videoWidth) drawFitted(context, video, width, height, fit, focus);
-  paintVideoChrome(context, doc, width, height, elapsed);
+  paintVideoChrome(context, doc, width, height, elapsed, { logo, drawIcons: true });
+}
+
+async function loadLogo(blob?: Blob | null) {
+  if (!blob) return null;
+  const img = new Image();
+  const url = URL.createObjectURL(blob);
+  img.src = url;
+  try {
+    await img.decode();
+    return img;
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
 }
 
 async function soundtrack(file: Blob, start: number, end: number) {
@@ -129,7 +152,7 @@ async function writeAudio(
   encoder.close();
 }
 
-async function exportMp4(job: ExportJob, video: HTMLVideoElement): Promise<ExportResult> {
+async function exportMp4(job: ExportJob, video: HTMLVideoElement, logo: CanvasImageSource | null): Promise<ExportResult> {
   const { doc, file, signal, onProgress } = job;
   const { width, height } = videoOutputSize(doc.canvas.aspectRatio ?? '9/16');
   const trim = clampTrim(doc.video?.trimStart ?? 0, doc.video?.trimEnd ?? 0, video.duration || doc.video?.sourceDuration || 0);
@@ -169,7 +192,7 @@ async function exportMp4(job: ExportJob, video: HTMLVideoElement): Promise<Expor
     if (encoderError) throw encoderError;
     const time = Math.min(trim.start + index / VIDEO_FPS, Math.max(trim.start, (video.duration || trim.end) - 0.04));
     await seek(video, time);
-    paintFrame(context, video, doc, width, height, time - trim.start);
+    paintFrame(context, video, doc, width, height, time - trim.start, logo);
     const frame = new VideoFrame(canvas, {
       timestamp: Math.round((index / VIDEO_FPS) * 1e6),
       duration: Math.round(1e6 / VIDEO_FPS)
@@ -198,7 +221,7 @@ async function exportMp4(job: ExportJob, video: HTMLVideoElement): Promise<Expor
   };
 }
 
-async function exportWebm(job: ExportJob, video: HTMLVideoElement): Promise<ExportResult> {
+async function exportWebm(job: ExportJob, video: HTMLVideoElement, logo: CanvasImageSource | null): Promise<ExportResult> {
   const { doc, signal, onProgress } = job;
   const { width, height } = videoOutputSize(doc.canvas.aspectRatio ?? '9/16');
   const trim = clampTrim(doc.video?.trimStart ?? 0, doc.video?.trimEnd ?? 0, video.duration || 0);
@@ -231,7 +254,7 @@ async function exportWebm(job: ExportJob, video: HTMLVideoElement): Promise<Expo
         return;
       }
       const elapsed = video.currentTime - trim.start;
-      paintFrame(context, video, doc, width, height, elapsed);
+      paintFrame(context, video, doc, width, height, elapsed, logo);
       onProgress(Math.min(0.98, elapsed / Math.max(0.2, trim.end - trim.start)));
       if (video.currentTime >= trim.end - 0.05 || performance.now() - started > (trim.end - trim.start) * 1000 + 1500) {
         video.pause();
@@ -255,18 +278,20 @@ async function exportWebm(job: ExportJob, video: HTMLVideoElement): Promise<Expo
 
 export async function exportVideo(job: ExportJob): Promise<ExportResult> {
   const video = await loadVideo(job.file);
+  const logo = await loadLogo(job.logo);
   try {
     if (typeof VideoEncoder === 'function') {
       try {
-        return await exportMp4(job, video);
+        return await exportMp4(job, video, logo);
       } catch (error) {
         if (job.signal.aborted || (error instanceof Error && error.message === 'Export cancelled.')) throw error;
         console.error(error);
       }
     }
-    return await exportWebm(job, video);
+    return await exportWebm(job, video, logo);
   } finally {
     URL.revokeObjectURL(video.src);
     video.remove();
+    if (logo) URL.revokeObjectURL(logo.src);
   }
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createVideo } from '#lib/catalog/starters.js';
 import { validateDesign } from '#lib/document/validate.js';
-import { chromeLayout, clampTrim, defaultVideoSettings, formatDateChip, readVideoSettings, videoOutputSize } from '#lib/video/settings.js';
+import { SOCIAL_GLYPHS } from '#lib/video/icons.js';
+import { chromeLayout, clampTrim, defaultVideoSettings, formatClock, formatDateChip, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
 
 describe('videoOutputSize', () => {
   it('exports 1080-wide frames with even heights', () => {
@@ -21,6 +22,10 @@ describe('chromeLayout', () => {
     expect(layout.frame.x + layout.frame.w).toBeLessThan(1080);
     expect(layout.gradientTop).toBeGreaterThan(1920 / 2);
     expect(layout.frame.gap).toBeGreaterThan(40);
+    expect(layout.style).toBe('newsroom');
+    expect(layout.frame.stroke).toBeGreaterThanOrEqual(4);
+    expect(layout.frame.stroke).toBeLessThanOrEqual(6);
+    expect(layout.brand.h).toBeGreaterThan(1080 * 0.09);
   });
 });
 
@@ -34,8 +39,27 @@ describe('formatDateChip', () => {
 describe('clampTrim', () => {
   it('keeps a short selection and caps a long one', () => {
     expect(clampTrim(1, 6, 20)).toEqual({ start: 1, end: 6, limited: false });
-    expect(clampTrim(0, 0, 120).limited).toBe(true);
-    expect(clampTrim(0, 0, 120).end).toBe(45);
+    expect(clampTrim(0, 0, 120).limited).toBe(false);
+    expect(clampTrim(0, 0, 200).limited).toBe(true);
+    expect(clampTrim(0, 0, 200).end).toBe(180);
+  });
+});
+
+describe('caption placement', () => {
+  it('clamps the card inside the frame and snaps to the centre', () => {
+    expect(placeCaption(1080, 1920, 400, 300, 0, 0).left).toBe(0);
+    expect(placeCaption(1080, 1920, 400, 300, 1, 1).top).toBe(1920 - 300);
+    const snapped = snapCaption(0.505, 0.2, 400, 200, 1080, 1920);
+    expect(snapped.x).toBeCloseTo(0.5, 2);
+    expect(snapped.guides).toContain('cx');
+  });
+});
+
+describe('social icons', () => {
+  it('includes a drawn glyph for every network, including TikTok and WhatsApp', () => {
+    expect(SOCIALS).toEqual(['facebook', 'tiktok', 'instagram', 'x', 'youtube', 'whatsapp']);
+    for (const id of SOCIALS) expect(SOCIAL_GLYPHS[id][0]?.d.length).toBeGreaterThan(20);
+    expect(formatClock(75.2)).toBe('01:15.2');
   });
 });
 
@@ -64,5 +88,12 @@ describe('readVideoSettings', () => {
     expect(read.socials.x).toBe(false);
     expect(read.socials.instagram).toBe(true);
     expect(read.gradient).toBe(20);
+    expect(read.frame).toBe('newsroom');
+    expect(read.socials.tiktok).toBe(true);
+    expect(read.socials.whatsapp).toBe(true);
+    const moved = readVideoSettings({ frame: 'minimal', captionX: 0.2, captionY: 0.3, dateStrip: '#112233' }, today);
+    expect(moved.frame).toBe('minimal');
+    expect(moved.captionX).toBe(0.2);
+    expect(moved.dateStrip).toBe('#112233');
   });
 });
