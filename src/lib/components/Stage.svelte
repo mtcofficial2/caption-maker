@@ -28,8 +28,8 @@
       }
       if (doc.kind !== 'caption-card') {
         const viewportH = document.documentElement.clientHeight;
-        const maxH = Math.max(180, stacked ? Math.min(viewportH * 0.5, viewportH - 430) : Math.min(viewportH * 0.56, viewportH - 380));
-        const maxW = Math.max(160, studio.clientWidth - 72);
+        const maxH = Math.max(220, stacked ? Math.min(viewportH * 0.62, viewportH - 220) : Math.min(viewportH * 0.74, viewportH - 180));
+        const maxW = Math.max(160, studio.clientWidth - 48);
         const ratio = logical / Math.max(1, logicalH);
         let width = maxH * ratio;
         if (width > maxW) width = maxW;

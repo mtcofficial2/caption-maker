@@ -8,6 +8,7 @@
   import Confirm from '#lib/components/Confirm.svelte';
   import Inspector from '#lib/components/Inspector.svelte';
   import Stage from '#lib/components/Stage.svelte';
+  import { blockAccidentalAdjust } from '#lib/editor/adjust.js';
   import { account } from '#lib/account/account.svelte.js';
   import { imageAssetId, EditorSession } from '#lib/editor/session.svelte.js';
   import { db, storageMessage } from '#lib/persist/db.js';
@@ -20,6 +21,9 @@
   let problem = $state('');
   let confirmBox = $state<Confirm | null>(null);
   let stage = $state<Stage | null>(null);
+  let settingsDialog = $state<HTMLDialogElement | null>(null);
+  let settingsButton = $state<HTMLButtonElement | null>(null);
+  let settingsOpen = $state(false);
 
   async function refreshTemplates() {
     templates = await listTemplates();
@@ -131,6 +135,24 @@
     session.exportState = 'Design file downloaded.';
   }
 
+  function openSettings() {
+    settingsOpen = true;
+    settingsDialog?.showModal();
+  }
+
+  function closeSettings() {
+    settingsDialog?.close();
+  }
+
+  function onSettingsClose() {
+    settingsOpen = false;
+    settingsButton?.focus();
+  }
+
+  function onSettingsClick(event: MouseEvent) {
+    if (event.target === settingsDialog) settingsDialog?.close();
+  }
+
   async function importJson(file: File | null) {
     if (!session || !file) return;
     const parsed = parseDesignFile(await file.text());
@@ -164,10 +186,26 @@
   </main>
 {:else if session}
   <main class="editor" id="main">
-    <Inspector {session} {templates} onchange={refreshTemplates} {ask} />
     <div class="studio">
       <Stage bind:this={stage} {session}>
         <div class="stage-actions" role="toolbar" aria-label="Design file">
+          <button
+            type="button"
+            class="ghost settings-launch"
+            bind:this={settingsButton}
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+            aria-controls="settings-panel"
+            onclick={openSettings}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.14.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.61.22l2.39-.96c.49.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.14-.54 1.63-.94l2.39.96c.22.09.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"
+              />
+            </svg>
+            Settings
+          </button>
           <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
           <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
           <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
@@ -183,14 +221,33 @@
               }}
             />
           </label>
+          <div class="download-slot">
+            <button type="button" class="primary" id="download" onclick={() => stage?.download()}>Download PNG</button>
+          </div>
         </div>
         <p class="hint export-note" aria-live="polite">{session.exportState}</p>
       </Stage>
     </div>
   </main>
-  <div class="download-bar">
-    <button type="button" class="primary" id="download" onclick={() => stage?.download()}>Download PNG</button>
-  </div>
+  <dialog
+    id="settings-panel"
+    class="settings-drawer"
+    bind:this={settingsDialog}
+    aria-labelledby="settings-title"
+    onclose={onSettingsClose}
+    onclick={onSettingsClick}
+  >
+    <header class="settings-head">
+      <div>
+        <p class="kicker">Settings</p>
+        <h2 id="settings-title">{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
+      </div>
+      <button type="button" class="primary" onclick={closeSettings}>Done</button>
+    </header>
+    <div class="settings-scroll" use:blockAccidentalAdjust>
+      <Inspector {session} {templates} onchange={refreshTemplates} {ask} />
+    </div>
+  </dialog>
 {:else}
   <main class="shell" id="main"><p class="hint quiet-state">Opening the design…</p></main>
 {/if}

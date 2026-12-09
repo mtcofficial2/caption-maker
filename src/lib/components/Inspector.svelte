@@ -172,10 +172,6 @@
 {/snippet}
 
 <section class="panel controls" aria-label="Design settings">
-  <header class="panel-head">
-    <p class="kicker">Design</p>
-    <h2>{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
-  </header>
   <div class="toolbar">
     <p class="meta save-state" data-state={session.saveState} aria-live="polite">
       {#if session.saveState === 'saving'}Saving…{:else if session.saveState === 'error'}Not saved on this device{:else}Saved on this device{/if}
@@ -186,41 +182,66 @@
     </div>
   </div>
 
-  <label class="check footer-toggle" for="showFooter">
-    <input
-      id="showFooter"
-      type="checkbox"
-      checked={session.doc.showFooter !== false}
-      onchange={(event) => session.setShowFooter(event.currentTarget.checked)}
-    />
-    Show footer
-  </label>
-
-  <div class="field">
-    <label for="projectName">Name</label>
-    <input id="projectName" type="text" maxlength="80" value={session.doc.name} oninput={(event) => session.setName(event.currentTarget.value)} />
-  </div>
-
-  <div class="field">
-    {@render sizeSlider('publicationSize', 'Publication size', publicationSize, publicationRange.min, publicationRange.max, 'masthead')}
-  </div>
-  <div class="field">
-    {@render sizeSlider('headlineSize', 'Headline size', headlineSize, headlineRange.min, headlineRange.max, 'headline')}
-  </div>
-
-  <div class="field">
-    <label for="brand">Publication <span class="rank">H1</span></label>
-    <input id="brand" type="text" maxlength="80" autocomplete="off" value={blockText(session.doc, 'masthead')} oninput={(event) => session.setText('masthead', event.currentTarget.value)} />
-    {@render fontSelect('masthead', 'brandFont', 'Publication font')}
-  </div>
-  <div class="field">
-    <label for="headline">Headline <span class="rank">H2</span></label>
-    <textarea id="headline" maxlength="2000" placeholder="Type the headline" value={blockText(session.doc, 'headline')} oninput={(event) => session.setText('headline', event.currentTarget.value)}></textarea>
-    {@render fontSelect('headline', 'headlineFont', 'Headline font')}
-  </div>
-
   <details class="section" open>
-    <summary>Copy</summary>
+    <summary>Text</summary>
+    <label class="check footer-toggle" for="showFooter">
+      <input
+        id="showFooter"
+        type="checkbox"
+        checked={session.doc.showFooter !== false}
+        onchange={(event) => session.setShowFooter(event.currentTarget.checked)}
+      />
+      Show footer
+    </label>
+    <div class="field">
+      <label for="projectName">Name</label>
+      <input id="projectName" type="text" maxlength="80" value={session.doc.name} oninput={(event) => session.setName(event.currentTarget.value)} />
+    </div>
+    <div class="field">
+      <label for="brand">Publication <span class="rank">H1</span></label>
+      <input id="brand" type="text" maxlength="80" autocomplete="off" value={blockText(session.doc, 'masthead')} oninput={(event) => session.setText('masthead', event.currentTarget.value)} />
+    </div>
+    <div class="field">
+      <label for="headline">Headline <span class="rank">H2</span></label>
+      <textarea id="headline" maxlength="2000" placeholder="Type the headline" value={blockText(session.doc, 'headline')} oninput={(event) => session.setText('headline', event.currentTarget.value)}></textarea>
+    </div>
+    {#if session.doc.showFooter !== false}
+      <div class="field">
+        <label for="footer">Footer</label>
+        <input id="footer" type="text" maxlength="140" value={blockText(session.doc, 'footer')} oninput={(event) => session.setText('footer', event.currentTarget.value)} />
+      </div>
+    {/if}
+    {#if session.doc.kind === 'photo-graphic'}
+      <div class="field">
+        <label for="tagline">Bottom line</label>
+        <input id="tagline" type="text" maxlength="180" value={blockText(session.doc, 'tagline')} oninput={(event) => session.setText('tagline', event.currentTarget.value)} />
+      </div>
+    {/if}
+  </details>
+
+  <details class="section">
+    <summary>Type</summary>
+    <div class="field">
+      {@render sizeSlider('publicationSize', 'Publication size', publicationSize, publicationRange.min, publicationRange.max, 'masthead')}
+    </div>
+    <div class="field">
+      {@render sizeSlider('headlineSize', 'Headline size', headlineSize, headlineRange.min, headlineRange.max, 'headline')}
+    </div>
+    <div class="field">
+      {@render fontSelect('masthead', 'brandFont', 'Publication font')}
+    </div>
+    <div class="field">
+      {@render fontSelect('headline', 'headlineFont', 'Headline font')}
+    </div>
+    {#if session.doc.showFooter !== false}
+      <div class="field">
+        {@render fontSelect('footer', 'footerFont', 'Footer font')}
+      </div>
+    {/if}
+  </details>
+
+  <details class="section">
+    <summary>Templates</summary>
     <div class="field">
       <span class="field-label" id="templateLabel">Template</span>
       <div class="list" role="list" aria-labelledby="templateLabel">
@@ -255,23 +276,10 @@
       </div>
       <p class="hint" aria-live="polite">{session.notice}</p>
     </div>
-    {#if session.doc.showFooter !== false}
-      <div class="field">
-        <label for="footer">Footer</label>
-        <input id="footer" type="text" maxlength="140" value={blockText(session.doc, 'footer')} oninput={(event) => session.setText('footer', event.currentTarget.value)} />
-        {@render fontSelect('footer', 'footerFont', 'Footer font')}
-      </div>
-    {/if}
-    {#if session.doc.kind === 'photo-graphic'}
-      <div class="field">
-        <label for="tagline">Bottom line</label>
-        <input id="tagline" type="text" maxlength="180" value={blockText(session.doc, 'tagline')} oninput={(event) => session.setText('tagline', event.currentTarget.value)} />
-      </div>
-    {/if}
   </details>
 
-  <details class="section" open={session.doc.kind === 'caption-card'}>
-    <summary>Look</summary>
+  <details class="section">
+    <summary>Colour</summary>
     <div class="field">
       <label for="barColor">Bar colour</label>
       <div class="color-line">
@@ -344,7 +352,7 @@
   </details>
 
   {#if session.doc.kind === 'photo-graphic' && session.doc.canvas.background.type === 'image'}
-    <details class="section" open>
+    <details class="section">
       <summary>Photo</summary>
       <div class="field">
         <label for="photo">Background photo</label>
