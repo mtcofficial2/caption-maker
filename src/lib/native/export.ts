@@ -1,4 +1,4 @@
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { ensureVideoFonts } from '#lib/catalog/fonts.js';
 import type { ExportJob, ExportResult } from '#lib/video/export.js';
 import { probeVideo, renderOverlayPng } from '#lib/video/pipeline.js';
@@ -22,6 +22,7 @@ type NativeExport = {
     quality: '1080' | '720';
   }): Promise<{ note: string }>;
   cancel(): Promise<void>;
+  transcode(): Promise<{ path: string }>;
   addListener(eventName: 'progress', listenerFunc: (event: { value: number }) => void): Promise<PluginListenerHandle>;
 };
 
@@ -38,6 +39,18 @@ function blobToBase64(blob: Blob): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('The video could not be prepared.'));
     reader.readAsDataURL(blob);
   });
+}
+
+export async function transcodeForEditor(file: Blob): Promise<Blob> {
+  await plugin.beginFile();
+  const chunk = 512 * 1024;
+  for (let offset = 0; offset < file.size; offset += chunk) {
+    await plugin.appendFile({ data: await blobToBase64(file.slice(offset, offset + chunk)) });
+  }
+  const result = await plugin.transcode();
+  const response = await fetch(Capacitor.convertFileSrc(result.path));
+  if (!response.ok) throw new Error('The converted video could not be read.');
+  return await response.blob();
 }
 
 export async function exportVideoNative(job: ExportJob): Promise<ExportResult> {

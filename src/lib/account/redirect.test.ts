@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authCallbackUrl } from '#lib/account/redirect.js';
+import { authCallbackUrl, authRedirectUrl, callbackFromAppLink, chameleonHandoff } from '#lib/account/redirect.js';
 
 describe('authCallbackUrl', () => {
   it('uses the site root', () => {
@@ -21,5 +21,23 @@ describe('authCallbackUrl', () => {
 
   it('does not nest the callback under itself', () => {
     expect(authCallbackUrl('https://studio.example/auth/callback?code=abc')).toBe('https://studio.example/auth/callback');
+  });
+});
+
+describe('app sign-in handoff', () => {
+  it('sends the Android app to the published callback', () => {
+    expect(authRedirectUrl('https://localhost/edit?id=1', true)).toBe(
+      'https://mtcofficial2.github.io/caption-maker/auth/callback?app=1'
+    );
+    expect(authRedirectUrl('https://studio.example/edit?id=1', false)).toBe('https://studio.example/auth/callback');
+  });
+
+  it('bounces the website callback into the app and back into the webview', () => {
+    const site = 'https://mtcofficial2.github.io/caption-maker/auth/callback?app=1&code=abc';
+    expect(chameleonHandoff(site)).toBe('chameleon://auth/callback?app=1&code=abc');
+    expect(chameleonHandoff('https://studio.example/auth/callback?code=abc')).toBeNull();
+    expect(callbackFromAppLink('chameleon://auth/callback?app=1&code=abc#token=1', 'https://localhost')).toBe(
+      'https://localhost/auth/callback?app=1&code=abc#token=1'
+    );
   });
 });

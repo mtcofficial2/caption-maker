@@ -3,9 +3,9 @@ package app.chameleon.caption;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.net.Uri;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
@@ -39,6 +39,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.collect.ImmutableList;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -56,6 +57,7 @@ import java.util.List;
 public class ChameleonExportPlugin extends Plugin {
     private FileOutputStream sourceStream;
     private Transformer transformer;
+    private String pendingAuthUrl;
     private PluginCall activeCall;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ProgressHolder progressHolder = new ProgressHolder();
@@ -106,6 +108,99 @@ public class ChameleonExportPlugin extends Plugin {
             call.resolve();
         } catch (Exception error) {
             call.reject("The video could not be written.");
+        }
+    }
+
+    public void captureIntent(Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+        Uri data = intent.getData();
+        if (data == null || !"chameleon".equals(data.getScheme())) return;
+        pendingAuthUrl = data.toString();
+        if (bridge == null || bridge.getWebView() == null || pendingAuthUrl == null) return;
+        String url = pendingAuthUrl;
+        bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(
+            "window.__chameleonOpenAuth && window.__chameleonOpenAuth(" + JSONObject.quote(url) + ")",
+            null
+        ));
+    }
+
+    @PluginMethod
+    public void consumeAuthUrl(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("url", pendingAuthUrl);
+        pendingAuthUrl = null;
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openExternal(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || url.isEmpty()) {
+            call.reject("Missing url");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(intent);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void transcode(PluginCall call) {
+        if (getActivity() == null) {
+            call.reject("The app is not on screen.");
+            return;
+        }
+        getActivity().runOnUiThread(() -> startTranscode(call));
+    }
+
+    private void startTranscode(PluginCall call) {
+        try {
+            File input = sourceFile();
+            File output = new File(getContext().getCacheDir(), "chameleon-playable.mp4");
+            if (output.exists() && !output.delete()) {
+                call.reject("The converted video could not be replaced.");
+                return;
+            }
+            int[] display = displaySize(input);
+            int width = display[0];
+            int height = display[1];
+            int edge = Math.max(width, height);
+            if (edge > 1920) {
+                double scale = 1920.0 / edge;
+                width = (int) (width * scale);
+                height = (int) (height * scale);
+            }
+            if (width % 2 != 0) width -= 1;
+            if (height % 2 != 0) height -= 1;
+            width = Math.max(2, width);
+            height = Math.max(2, height);
+            EditedMediaItem edited = new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(input)))
+                .setEffects(new Effects(
+                    ImmutableList.<AudioProcessor>of(),
+                    ImmutableList.of(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT))
+                ))
+                .build();
+            new Transformer.Builder(getContext())
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(new Transformer.Listener() {
+                    @Override
+                    public void onCompleted(Composition composition, ExportResult exportResult) {
+                        JSObject result = new JSObject();
+                        result.put("path", output.getAbsolutePath());
+                        call.resolve(result);
+                    }
+
+                    @Override
+                    public void onError(Composition composition, ExportResult exportResult, ExportException exception) {
+                        call.reject(exception.getMessage() == null ? "transcode failed" : exception.getMessage());
+                    }
+                })
+                .build()
+                .start(edited, output.getAbsolutePath());
+        } catch (Exception error) {
+            call.reject(error.getMessage() == null ? "transcode failed" : error.getMessage());
         }
     }
 

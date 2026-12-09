@@ -158,18 +158,25 @@
   async function upload(file: File | null) {
     if (!file) return;
     try {
+      const { Capacitor } = await import('@capacitor/core');
+      const { ensurePlayable } = await import('#lib/video/playable.js');
+      const native = Capacitor.isNativePlatform()
+        ? (await import('#lib/native/export.js')).transcodeForEditor
+        : undefined;
+      const playable = await ensurePlayable(file, native);
       const previous = await db.clips.get(session.doc.id);
       await db.clips.put({
         projectId: session.doc.id,
-        blob: file,
-        type: file.type || 'video/mp4',
+        blob: playable,
+        type: playable.type || file.type || 'video/mp4',
         duration: 0,
         logo: previous?.logo
       });
       rememberLogo(previous?.logo);
-      await attach(file);
+      await attach(playable);
       session.exportState = 'Video stays on this device.';
-    } catch {
+    } catch (error) {
+      console.error(error);
       session.exportState = 'The video could not be stored on this device.';
     }
   }
@@ -514,7 +521,7 @@
       {hasClip ? 'Replace video' : 'Upload video'}
       <input
         type="file"
-        accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm"
+        accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
         hidden
         onchange={(event) => {
           void upload(event.currentTarget.files?.[0] ?? null);

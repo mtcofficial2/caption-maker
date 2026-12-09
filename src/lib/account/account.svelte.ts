@@ -2,7 +2,8 @@ import { friendlyAuth, hasSavedConfig, isEmail, loadConfig, parseAccountConfig, 
 import { onNudge } from '#lib/account/nudge.js';
 import type { OAuthProviderName } from '#lib/account/providers.js';
 import { authProviders } from '#lib/account/providers.js';
-import { authCallbackUrlHere } from '#lib/account/redirect.js';
+import { authRedirectUrl } from '#lib/account/redirect.js';
+import { Capacitor } from '@capacitor/core';
 import { accountClient, resetAccountClient, syncAccount } from '#lib/account/sync.js';
 import { hydratePreferences } from '#lib/persist/preferences.js';
 
@@ -34,6 +35,13 @@ class AccountModel {
     if (!client) {
       this.email = null;
       return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      void import('#lib/native/auth.js').then(async ({ installAuthHandoff, consumeAuthUrl }) => {
+        installAuthHandoff();
+        const pending = await consumeAuthUrl();
+        if (pending) window.location.replace(pending);
+      });
     }
     const { data } = client.auth.onAuthStateChange((event, session) => {
       this.email = session?.user.email ?? null;
@@ -78,7 +86,7 @@ class AccountModel {
     const { error } = await client.auth.signInWithOtp({
       email: email.trim(),
       options: {
-        emailRedirectTo: authCallbackUrlHere(),
+        emailRedirectTo: authRedirectUrl(window.location.href, Capacitor.isNativePlatform()),
         shouldCreateUser: true
       }
     });
@@ -86,7 +94,9 @@ class AccountModel {
       this.message = friendlyAuth(error.message);
       return;
     }
-    this.message = 'Check your email for a sign-in link, and open it in this browser.';
+    this.message = Capacitor.isNativePlatform()
+      ? 'Check your email and open the link on this phone.'
+      : 'Check your email for a sign-in link, and open it in this browser.';
   }
 
   async signInWithProvider(provider: OAuthProviderName) {
@@ -100,11 +110,19 @@ class AccountModel {
       return;
     }
     this.message = '';
-    const { error } = await client.auth.signInWithOAuth({
+    const native = Capacitor.isNativePlatform();
+    const { data, error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: authCallbackUrlHere() }
+      options: { redirectTo: authRedirectUrl(window.location.href, native), skipBrowserRedirect: native }
     });
-    if (error) this.message = friendlyAuth(error.message);
+    if (error) {
+      this.message = friendlyAuth(error.message);
+      return;
+    }
+    if (native && data?.url) {
+      const { openExternal } = await import('#lib/native/auth.js');
+      await openExternal(data.url);
+    }
   }
 
   async signOut() {

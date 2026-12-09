@@ -12,6 +12,31 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
       (function () {
+        var original = console.error.bind(console);
+        function text(value) {
+          if (value instanceof Error) return value.stack || value.name + ': ' + value.message;
+          if (value && typeof value === 'object') {
+            var name = value.name, message = value.message, stack = value.stack;
+            if (typeof message === 'string' || typeof stack === 'string') {
+              return (typeof name === 'string' ? name + ': ' : '') + (message || '') + (stack ? '\n' + stack : '');
+            }
+            try { return JSON.stringify(value); } catch (e) { return String(value); }
+          }
+          return String(value);
+        }
+        console.error = function () {
+          var args = [];
+          for (var i = 0; i < arguments.length; i++) args.push(text(arguments[i]));
+          original.apply(console, args);
+        };
+        if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return;
+        var path = location.pathname || '';
+        if (path.indexOf('/auth/callback') === -1) return;
+        var query = new URLSearchParams(location.search);
+        if (query.get('app') !== '1') return;
+        location.replace('chameleon://auth/callback' + location.search + location.hash);
+      })();
+      (function () {
         var host = location.hostname;
         if (host !== '127.0.0.1' && host !== 'localhost') return;
         if (sessionStorage.getItem('chameleon-dev-sw') === 'off') return;
