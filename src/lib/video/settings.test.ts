@@ -97,6 +97,12 @@ describe('social icons', () => {
   it('includes a drawn glyph for every network, including TikTok and WhatsApp', () => {
     expect(SOCIALS).toEqual(['facebook', 'tiktok', 'instagram', 'x', 'youtube', 'whatsapp']);
     for (const id of SOCIALS) expect(SOCIAL_GLYPHS[id][0]?.d.length).toBeGreaterThan(20);
+    expect(SOCIAL_GLYPHS.facebook[0]?.fill).toBe('#0866FF');
+    expect(SOCIAL_GLYPHS.instagram[0]?.fill).toBe('#FF0069');
+    expect(SOCIAL_GLYPHS.youtube[0]?.fill).toBe('#FF0000');
+    expect(SOCIAL_GLYPHS.whatsapp[0]?.fill).toBe('#25D366');
+    expect(SOCIAL_GLYPHS.x[0]?.fill).toBe('#000000');
+    expect(SOCIAL_GLYPHS.tiktok[0]?.fill).toBe('#000000');
     expect(formatClock(75.2)).toBe('01:15.2');
   });
 });
