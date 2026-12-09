@@ -16,3 +16,11 @@ export function errorText(value: unknown): string {
   }
   return String(value);
 }
+
+export function installConsole() {
+  for (const method of ['error', 'warn', 'log', 'info', 'debug', 'dir'] as const) {
+    const original = console[method]?.bind(console);
+    if (!original) continue;
+    console[method] = (...args: unknown[]) => original(...args.map((value) => (typeof value === 'string' ? value : errorText(value))));
+  }
+}

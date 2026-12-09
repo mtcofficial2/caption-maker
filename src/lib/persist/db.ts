@@ -20,6 +20,8 @@ export type ClipRecord = {
   type: string;
   duration: number;
   logo?: Blob;
+  /** On-device file copied by the Android picker. The blob stays empty so IndexedDB is not given a content URI. */
+  localPath?: string;
 };
 
 export class ChameleonDB extends Dexie {

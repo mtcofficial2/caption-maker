@@ -5,6 +5,7 @@
   import { registerSW } from 'virtual:pwa-register';
   import { account } from '#lib/account/account.svelte.js';
   import Account from '#lib/components/Account.svelte';
+  import { installConsole } from '#lib/log.js';
   import { reloadOnceForStaleModule } from '#lib/pwa/stale.js';
   import '../app.css';
 
@@ -15,6 +16,7 @@
   let promptEvent: (Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> }) | null = null;
 
   onMount(() => {
+    installConsole();
     const onPreloadError = (event: Event) => {
       event.preventDefault();
       reloadOnceForStaleModule((event as Event & { payload?: unknown }).payload ?? event);

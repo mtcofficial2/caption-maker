@@ -26,6 +26,7 @@
   let cardRect = $state({ left: 0, top: 0, width: 0, height: 0 });
   let icons = $state<IconSlot[]>([]);
   let guides = $state<string[]>([]);
+  let nativeApp = $state(false);
   let pointers = new Map<number, { x: number; y: number }>();
   let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
   let pinch: { dist: number; width: number } | null = null;
@@ -155,15 +156,82 @@
     }
   }
 
+  function playUrl(url: string) {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = '';
+    hasClip = true;
+    const element = video;
+    if (!element) return Promise.resolve(false);
+    return new Promise<boolean>((resolve) => {
+      const done = (ok: boolean) => {
+        element.removeEventListener('loadeddata', onData);
+        element.removeEventListener('error', onError);
+        window.clearTimeout(timer);
+        resolve(ok);
+      };
+      const onData = () => done(element.videoWidth > 0);
+      const onError = () => done(false);
+      const timer = window.setTimeout(() => done(false), 8000);
+      element.addEventListener('loadeddata', onData);
+      element.addEventListener('error', onError);
+      element.src = url;
+    }).then(async (ok) => {
+      if (!ok || !video) return false;
+      try {
+        await video.play();
+        playing = true;
+        loop();
+      } catch {
+        playing = false;
+        paint();
+      }
+      return true;
+    });
+  }
+
+  async function rememberClip(path: string, logo: Blob | undefined) {
+    await db.clips.put({
+      projectId: session.doc.id,
+      blob: new Blob(),
+      type: 'video/mp4',
+      duration: 0,
+      logo,
+      localPath: path
+    });
+  }
+
+  async function pickNative() {
+    try {
+      const { pickDeviceVideo, deviceVideoUrl, transcodeDeviceVideo } = await import('#lib/native/export.js');
+      const picked = await pickDeviceVideo();
+      if (!picked.path) return;
+      const previous = await db.clips.get(session.doc.id);
+      let path = picked.path;
+      let opened = await playUrl(deviceVideoUrl(path));
+      if (!opened) {
+        const converted = await transcodeDeviceVideo();
+        path = converted.path;
+        opened = await playUrl(deviceVideoUrl(path));
+      }
+      if (!opened) return;
+      await rememberClip(path, previous?.logo);
+      rememberLogo(previous?.logo);
+      session.exportState = 'Video stays on this device.';
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   async function upload(file: File | null) {
     if (!file) return;
     try {
       const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        await pickNative();
+        return;
+      }
       const { ensurePlayable } = await import('#lib/video/playable.js');
-      const native = Capacitor.isNativePlatform()
-        ? (await import('#lib/native/export.js')).transcodeForEditor
-        : undefined;
-      const playable = await ensurePlayable(file, native);
+      const playable = await ensurePlayable(file);
       const previous = await db.clips.get(session.doc.id);
       await db.clips.put({
         projectId: session.doc.id,
@@ -177,7 +245,6 @@
       session.exportState = 'Video stays on this device.';
     } catch (error) {
       console.error(error);
-      session.exportState = 'The video could not be stored on this device.';
     }
   }
 
@@ -316,7 +383,7 @@
   export async function download() {
     if (busy) return;
     const clip = await db.clips.get(session.doc.id);
-    if (!clip?.blob?.size) {
+    if (!clip?.blob?.size && !clip?.localPath) {
       session.exportState = 'Upload a video first.';
       return;
     }
@@ -331,6 +398,10 @@
         doc: $state.snapshot(session.doc),
         file: clip.blob,
         logo: clip.logo,
+        sourcePath: clip.localPath,
+        known: video && video.videoWidth
+          ? { width: video.videoWidth, height: video.videoHeight, duration: Number.isFinite(video.duration) ? video.duration : 0 }
+          : undefined,
         signal: abort.signal,
         onProgress: (value) => {
           progress = value;
@@ -363,14 +434,18 @@
   }
 
   onMount(() => {
+    nativeApp = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
     const target = canvas;
     const studio = target?.closest('.studio');
     const observer = new ResizeObserver(() => fit());
     if (studio) observer.observe(studio);
     window.addEventListener('resize', fit);
     fit();
-    void db.clips.get(session.doc.id).then((clip) => {
-      if (clip?.blob?.size) void attach(clip.blob);
+    void db.clips.get(session.doc.id).then(async (clip) => {
+      if (clip?.localPath) {
+        const { deviceVideoUrl } = await import('#lib/native/export.js');
+        await playUrl(deviceVideoUrl(clip.localPath));
+      } else if (clip?.blob?.size) void attach(clip.blob);
       else paint();
       rememberLogo(clip?.logo);
     });
@@ -517,18 +592,22 @@
     </p>
   </div>
   <div class="video-tools">
-    <label class="file-btn">
-      {hasClip ? 'Replace video' : 'Upload video'}
-      <input
-        type="file"
-        accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
-        hidden
-        onchange={(event) => {
-          void upload(event.currentTarget.files?.[0] ?? null);
-          event.currentTarget.value = '';
-        }}
-      />
-    </label>
+    {#if nativeApp}
+      <button type="button" class="file-btn" onclick={() => void pickNative()}>{hasClip ? 'Replace video' : 'Upload video'}</button>
+    {:else}
+      <label class="file-btn">
+        {hasClip ? 'Replace video' : 'Upload video'}
+        <input
+          type="file"
+          accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
+          hidden
+          onchange={(event) => {
+            void upload(event.currentTarget.files?.[0] ?? null);
+            event.currentTarget.value = '';
+          }}
+        />
+      </label>
+    {/if}
     <label class="file-btn">
       Logo
       <input

@@ -1,12 +1,5 @@
-import { registerPlugin } from '@capacitor/core';
 import { callbackFromAppLink } from '#lib/account/redirect.js';
-
-type AuthBridge = {
-  consumeAuthUrl(): Promise<{ url?: string | null }>;
-  openExternal(options: { url: string }): Promise<void>;
-};
-
-const bridge = registerPlugin<AuthBridge>('ChameleonExport');
+import { chameleon } from '#lib/native/plugin.js';
 
 export function installAuthHandoff() {
   const opener = (raw: string) => {
@@ -19,14 +12,15 @@ export function installAuthHandoff() {
 
 export async function consumeAuthUrl(): Promise<string | null> {
   try {
-    const result = await bridge.consumeAuthUrl();
+    const result = await chameleon.consumeAuthUrl();
     if (!result.url) return null;
     return callbackFromAppLink(result.url, window.location.origin);
-  } catch {
+  } catch (error) {
+    console.error(error);
     return null;
   }
 }
 
 export async function openExternal(url: string) {
-  await bridge.openExternal({ url });
+  await chameleon.openExternal({ url });
 }

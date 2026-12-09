@@ -37,7 +37,9 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import androidx.activity.result.ActivityResult;
 import com.google.common.collect.ImmutableList;
 import org.json.JSONObject;
 import java.io.File;
@@ -45,6 +47,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -78,6 +82,61 @@ public class ChameleonExportPlugin extends Plugin {
 
     private File sourceFile() {
         return new File(getContext().getCacheDir(), "chameleon-source.mp4");
+    }
+
+    @PluginMethod
+    public void pickVideo(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("video/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "onVideoPicked");
+    }
+
+    @ActivityCallback
+    private void onVideoPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            call.resolve();
+            return;
+        }
+        Uri uri = result.getData().getData();
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) {
+            /* Some pickers only grant temporary read access. The copy below uses it immediately. */
+        }
+        new Thread(() -> {
+            try {
+                File dest = sourceFile();
+                try (InputStream in = getContext().getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(dest)) {
+                    if (in == null) throw new IllegalStateException("The video could not be opened.");
+                    byte[] buffer = new byte[1024 * 1024];
+                    int read;
+                    while ((read = in.read(buffer)) >= 0) out.write(buffer, 0, read);
+                }
+                int[] size = displaySize(dest);
+                JSObject picked = new JSObject();
+                picked.put("path", dest.getAbsolutePath());
+                picked.put("name", displayName(uri));
+                picked.put("size", dest.length());
+                picked.put("width", size[0]);
+                picked.put("height", size[1]);
+                call.resolve(picked);
+            } catch (Exception error) {
+                call.reject(error.getMessage() == null ? "The video could not be copied." : error.getMessage());
+            }
+        }).start();
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContext().getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) return cursor.getString(0);
+        } catch (Exception ignored) {
+            /* The path is enough when the name is unavailable. */
+        }
+        return "video.mp4";
     }
 
     @PluginMethod
@@ -250,7 +309,10 @@ public class ChameleonExportPlugin extends Plugin {
                 call.reject("The previous export could not be replaced.");
                 return;
             }
-            int[] display = displaySize(sourceFile());
+            File input = sourceFile();
+            String sourcePath = call.getString("sourcePath");
+            if (sourcePath != null && !sourcePath.isEmpty()) input = new File(sourcePath);
+            int[] display = displaySize(input);
             List<Effect> effects = new ArrayList<>();
             if ("cover".equals(fit)) {
                 Crop crop = coverCrop(display[0], display[1], width, height, focusX, focusY);
@@ -258,7 +320,7 @@ public class ChameleonExportPlugin extends Plugin {
             }
             effects.add(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT));
             effects.add(new OverlayEffect(ImmutableList.of(new CaptionOverlay(overlay))));
-            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.fromFile(sourceFile()));
+            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.fromFile(input));
             long startMs = Math.max(0, Math.round(trimStart * 1000));
             long endMs = Math.round(trimEnd * 1000);
             if (endMs > startMs) {

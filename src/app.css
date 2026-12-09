@@ -871,6 +871,7 @@ button.texty:disabled, button.texty:disabled:hover {
   color: var(--ink);
 }
 .file-btn { display: inline-flex; align-items: center; justify-content: center; }
+button.file-btn { color: inherit; font-family: inherit; }
 .export-note:empty { display: none; }
 .export-note { margin: 10px 0 0; }
 .video-source {

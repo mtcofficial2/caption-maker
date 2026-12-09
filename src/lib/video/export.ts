@@ -20,6 +20,8 @@ export type ExportJob = {
   logo?: Blob | null;
   signal: AbortSignal;
   onProgress: (value: number) => void;
+  sourcePath?: string;
+  known?: { width: number; height: number; duration: number };
 };
 
 function filename(doc: DesignDocument, ext: string) {
