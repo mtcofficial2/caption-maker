@@ -121,7 +121,6 @@ function paintTagline(context: CanvasRenderingContext2D, block: TextBlock, frame
     size,
     min: block.font.min,
     trackEm: block.font.trackingEm,
-    maxLines: block.font.maxLines,
     leading: block.font.leading
   });
   if (!fitted.lines.length) return;

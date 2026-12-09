@@ -96,41 +96,29 @@ export function fitWrapped(
   measurer: Measurer,
   text: string,
   maxWidth: number,
-  opt: { weight: number; family: string; size: number; min: number; trackEm: number; maxLines: number; leading: number }
+  opt: { weight: number; family: string; size: number; min: number; trackEm: number; maxLines?: number; leading: number }
 ): FittedText {
   const content = text.trim();
   const lineHeightOf = (size: number) => Math.round(size * opt.leading);
+  const cap = opt.maxLines ?? Number.POSITIVE_INFINITY;
   if (!content) {
     return { lines: [], size: opt.size, tracking: opt.trackEm * opt.size, lineHeight: lineHeightOf(opt.size) };
   }
   let best: FittedText | null = null;
-  for (let size = opt.size; size >= opt.min; size -= 1) {
+  const floor = Math.min(opt.size, opt.min);
+  for (let size = opt.size; size >= floor; size -= 1) {
     const tracking = opt.trackEm * size;
     measurer.setFont(opt.weight, size, opt.family, tracking);
     const lines = wrapLines(measurer, content, maxWidth);
     best = { lines, size, tracking, lineHeight: lineHeightOf(size) };
-    if (lines.length <= opt.maxLines) return best;
+    if (lines.length <= cap) return best;
   }
-  const fitted = best ?? {
-    lines: [''],
-    size: opt.min,
-    tracking: opt.trackEm * opt.min,
-    lineHeight: lineHeightOf(opt.min)
-  };
-  const lines = fitted.lines.slice(0, opt.maxLines);
-  let last = lines[opt.maxLines - 1] || '';
-  measurer.setFont(opt.weight, fitted.size, opt.family, fitted.tracking);
-  while (last.length > 1 && measurer.widthOf(last + '…') > maxWidth) last = last.slice(0, -1);
-  lines[opt.maxLines - 1] = last.replace(/\s+$/, '') + '…';
-  fitted.lines = lines;
-  return fitted;
-}
-
-export function limitLines(measurer: Measurer, lines: string[], maxLines: number, maxWidth: number): string[] {
-  if (lines.length <= maxLines) return lines;
-  const next = lines.slice(0, maxLines);
-  let last = next[maxLines - 1] || '';
-  while (last.length > 1 && measurer.widthOf(last + '…') > maxWidth) last = last.slice(0, -1);
-  next[maxLines - 1] = last.replace(/\s+$/, '') + '…';
-  return next;
+  return (
+    best ?? {
+      lines: [content],
+      size: floor,
+      tracking: opt.trackEm * floor,
+      lineHeight: lineHeightOf(floor)
+    }
+  );
 }
