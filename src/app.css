@@ -913,6 +913,14 @@ canvas.preview {
   filter: none;
 }
 .preview-note { display: flex; justify-content: space-between; gap: 12px; margin: 10px 2px 0; }
+.headline-field { margin-top: 14px; }
+.headline-field textarea {
+  min-height: 52px;
+  max-height: 9.5rem;
+  resize: none;
+  overflow: auto;
+  line-height: 1.4;
+}
 .download-slot { margin-left: auto; }
 #download {
   min-width: 168px;

@@ -10,7 +10,7 @@
   import Stage from '#lib/components/Stage.svelte';
   import { blockAccidentalAdjust } from '#lib/editor/adjust.js';
   import { account } from '#lib/account/account.svelte.js';
-  import { imageAssetId, EditorSession } from '#lib/editor/session.svelte.js';
+  import { blockText, imageAssetId, EditorSession } from '#lib/editor/session.svelte.js';
   import { db, storageMessage } from '#lib/persist/db.js';
   import { importLegacyTemplates } from '#lib/persist/legacy.js';
   import { getProject, listTemplates } from '#lib/persist/projects.js';
@@ -24,6 +24,7 @@
   let settingsDialog = $state<HTMLDialogElement | null>(null);
   let settingsButton = $state<HTMLButtonElement | null>(null);
   let settingsOpen = $state(false);
+  let headlineBox = $state<HTMLTextAreaElement | null>(null);
 
   async function refreshTemplates() {
     templates = await listTemplates();
@@ -135,6 +136,15 @@
     session.exportState = 'Design file downloaded.';
   }
 
+  $effect(() => {
+    const text = session ? blockText(session.doc, 'headline') : '';
+    const box = headlineBox;
+    if (!box) return;
+    text;
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight}px`;
+  });
+
   function openSettings() {
     settingsOpen = true;
     settingsDialog?.showModal();
@@ -188,6 +198,22 @@
   <main class="editor" id="main">
     <div class="studio">
       <Stage bind:this={stage} {session}>
+        <div class="headline-field">
+          <label for="headline">Headline</label>
+          <textarea
+            id="headline"
+            bind:this={headlineBox}
+            rows="2"
+            maxlength="2000"
+            placeholder="Type the headline"
+            value={blockText(session.doc, 'headline')}
+            oninput={(event) => {
+              session?.setText('headline', event.currentTarget.value);
+              event.currentTarget.style.height = 'auto';
+              event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
+            }}
+          ></textarea>
+        </div>
         <div class="stage-actions" role="toolbar" aria-label="Design file">
           <button
             type="button"

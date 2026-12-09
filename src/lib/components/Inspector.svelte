@@ -202,8 +202,8 @@
       <input id="brand" type="text" maxlength="80" autocomplete="off" value={blockText(session.doc, 'masthead')} oninput={(event) => session.setText('masthead', event.currentTarget.value)} />
     </div>
     <div class="field">
-      <label for="headline">Headline <span class="rank">H2</span></label>
-      <textarea id="headline" maxlength="2000" placeholder="Type the headline" value={blockText(session.doc, 'headline')} oninput={(event) => session.setText('headline', event.currentTarget.value)}></textarea>
+      <label for="settingsHeadline">Headline <span class="rank">H2</span></label>
+      <textarea id="settingsHeadline" maxlength="2000" placeholder="Type the headline" value={blockText(session.doc, 'headline')} oninput={(event) => session.setText('headline', event.currentTarget.value)}></textarea>
     </div>
     {#if session.doc.showFooter !== false}
       <div class="field">
