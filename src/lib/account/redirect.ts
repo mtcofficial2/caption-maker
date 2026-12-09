@@ -1,14 +1,8 @@
 const APP_ROUTES = ['/auth/callback', '/edit'];
 
-/** The published site. Magic links from the Android app return here, then hop back into the app. */
-export const PUBLISHED_ORIGIN = 'https://mtcofficial2.github.io/caption-maker/';
-
 export function authRedirectUrl(pageHref: string, native: boolean): string {
-  const callback = authCallbackUrl(native ? PUBLISHED_ORIGIN : pageHref);
-  if (!native) return callback;
-  const url = new URL(callback);
-  url.searchParams.set('app', '1');
-  return url.href;
+  if (native) return 'chameleon://auth/callback';
+  return authCallbackUrl(pageHref);
 }
 
 /** Website callback that should reopen the installed app, before the page tries to finish sign-in. */

@@ -25,10 +25,8 @@ describe('authCallbackUrl', () => {
 });
 
 describe('app sign-in handoff', () => {
-  it('sends the Android app to the published callback', () => {
-    expect(authRedirectUrl('https://localhost/edit?id=1', true)).toBe(
-      'https://mtcofficial2.github.io/caption-maker/auth/callback?app=1'
-    );
+  it('sends the Android app back through its own link', () => {
+    expect(authRedirectUrl('https://localhost/edit?id=1', true)).toBe('chameleon://auth/callback');
     expect(authRedirectUrl('https://studio.example/edit?id=1', false)).toBe('https://studio.example/auth/callback');
   });
 
