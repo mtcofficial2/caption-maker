@@ -8,6 +8,7 @@
   import Confirm from '#lib/components/Confirm.svelte';
   import Inspector from '#lib/components/Inspector.svelte';
   import Stage from '#lib/components/Stage.svelte';
+  import VideoStage from '#lib/components/VideoStage.svelte';
   import { blockAccidentalAdjust } from '#lib/editor/adjust.js';
   import { account } from '#lib/account/account.svelte.js';
   import { blockText, imageAssetId, EditorSession } from '#lib/editor/session.svelte.js';
@@ -20,7 +21,7 @@
   let templates = $state<UserTemplate[]>([]);
   let problem = $state('');
   let confirmBox = $state<Confirm | null>(null);
-  let stage = $state<Stage | null>(null);
+  let stage = $state<{ download: () => void | Promise<void> } | null>(null);
   let settingsDialog = $state<HTMLDialogElement | null>(null);
   let settingsButton = $state<HTMLButtonElement | null>(null);
   let settingsOpen = $state(false);
@@ -197,7 +198,7 @@
 {:else if session}
   <main class="editor" id="main">
     <div class="studio">
-      <Stage bind:this={stage} {session}>
+      {#snippet desk()}
         <div class="headline-field">
           <label for="headline">Headline</label>
           <textarea
@@ -206,7 +207,7 @@
             rows="2"
             maxlength="2000"
             placeholder="Type the headline"
-            value={blockText(session.doc, 'headline')}
+            value={session ? blockText(session.doc, 'headline') : ''}
             oninput={(event) => {
               session?.setText('headline', event.currentTarget.value);
               event.currentTarget.style.height = 'auto';
@@ -248,11 +249,22 @@
             />
           </label>
           <div class="download-slot">
-            <button type="button" class="primary" id="download" onclick={() => stage?.download()}>Download PNG</button>
+            <button type="button" class="primary" id="download" onclick={() => stage?.download()}>
+              {session?.doc.kind === 'video' ? 'Download video' : 'Download PNG'}
+            </button>
           </div>
         </div>
-        <p class="hint export-note" aria-live="polite">{session.exportState}</p>
-      </Stage>
+        <p class="hint export-note" aria-live="polite">{session?.exportState ?? ''}</p>
+      {/snippet}
+      {#if session.doc.kind === 'video'}
+        <VideoStage bind:this={stage} {session}>
+          {@render desk()}
+        </VideoStage>
+      {:else}
+        <Stage bind:this={stage} {session}>
+          {@render desk()}
+        </Stage>
+      {/if}
     </div>
   </main>
   <dialog
@@ -266,7 +278,7 @@
     <header class="settings-head">
       <div>
         <p class="kicker">Settings</p>
-        <h2 id="settings-title">{session.doc.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</h2>
+        <h2 id="settings-title">{session.doc.kind === 'caption-card' ? 'Text card' : session.doc.kind === 'video' ? 'Video' : 'Photo graphic'}</h2>
       </div>
       <button type="button" class="primary" onclick={closeSettings}>Done</button>
     </header>

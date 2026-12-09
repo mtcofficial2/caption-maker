@@ -27,6 +27,7 @@ export async function deleteProject(id: string): Promise<void> {
   const assetId = existing?.canvas.background.type === 'image' ? existing.canvas.background.assetId : null;
   await db.outbox.add({ entity: 'project', id, at: nowIso() });
   await db.projects.delete(id);
+  await db.clips.delete(id).catch(() => undefined);
   if (assetId) {
     const projects = await db.projects.toArray();
     const used = projects.some((item) => item.canvas.background.type === 'image' && item.canvas.background.assetId === assetId);

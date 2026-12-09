@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { createVideo } from '#lib/catalog/starters.js';
+import { validateDesign } from '#lib/document/validate.js';
+import { chromeLayout, clampTrim, defaultVideoSettings, formatDateChip, readVideoSettings, videoOutputSize } from '#lib/video/settings.js';
+
+describe('videoOutputSize', () => {
+  it('exports 1080-wide frames with even heights', () => {
+    expect(videoOutputSize('9/16')).toEqual({ width: 1080, height: 1920 });
+    expect(videoOutputSize('4/5')).toEqual({ width: 1080, height: 1350 });
+    expect(videoOutputSize('1/1')).toEqual({ width: 1080, height: 1080 });
+    expect(videoOutputSize('nope').height % 2).toBe(0);
+  });
+});
+
+describe('chromeLayout', () => {
+  it('keeps the brand and date inside the safe margin and the frame inset', () => {
+    const layout = chromeLayout(1080, 1920);
+    expect(layout.brand.x).toBe(layout.margin);
+    expect(layout.date.x + layout.date.w).toBe(1080 - layout.margin);
+    expect(layout.frame.x).toBeGreaterThan(0);
+    expect(layout.frame.x + layout.frame.w).toBeLessThan(1080);
+    expect(layout.gradientTop).toBeGreaterThan(1920 / 2);
+    expect(layout.frame.gap).toBeGreaterThan(40);
+  });
+});
+
+describe('formatDateChip', () => {
+  it('stacks a calendar date for the badge', () => {
+    expect(formatDateChip('2026-12-07')).toEqual({ day: '07', month: 'DEC', year: '2026' });
+    expect(formatDateChip('07/12/2026')).toBeNull();
+  });
+});
+
+describe('clampTrim', () => {
+  it('keeps a short selection and caps a long one', () => {
+    expect(clampTrim(1, 6, 20)).toEqual({ start: 1, end: 6, limited: false });
+    expect(clampTrim(0, 0, 120).limited).toBe(true);
+    expect(clampTrim(0, 0, 120).end).toBe(45);
+  });
+});
+
+describe('createVideo', () => {
+  it('keeps the existing caption card and validates', () => {
+    const doc = createVideo();
+    expect(doc.blocks.map((block) => block.role)).toEqual(['masthead', 'headline', 'footer', 'tagline']);
+    expect(doc.blocks.find((block) => block.role === 'headline')?.text).toBe('');
+    expect(doc.canvas.background.type).toBe('video');
+    const parsed = validateDesign(JSON.parse(JSON.stringify(doc)));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.doc.video?.showDate).toBe(true);
+      expect(parsed.doc.export.format).toBe('mp4');
+    }
+  });
+});
+
+describe('readVideoSettings', () => {
+  it('fills defaults and keeps explicit choices', () => {
+    const today = new Date('2026-12-09T12:00:00Z');
+    expect(readVideoSettings(null, today).date).toBe('2026-12-09');
+    const read = readVideoSettings({ brandName: 'North Desk', showDate: false, socials: { x: false }, gradient: 20 }, today);
+    expect(read.brandName).toBe('North Desk');
+    expect(read.showDate).toBe(false);
+    expect(read.socials.x).toBe(false);
+    expect(read.socials.instagram).toBe(true);
+    expect(read.gradient).toBe(20);
+  });
+});

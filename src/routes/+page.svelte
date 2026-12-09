@@ -78,7 +78,7 @@
   <header class="intro">
     <p class="kicker">Studio</p>
     <h2>Start a design</h2>
-    <p>Choose a format, write the words, and download a PNG. Sign in to open the same designs on another device.</p>
+    <p>Choose a format, write the words, and download a PNG or a video. Sign in to open the same designs on another device.</p>
   </header>
 
   {#if problem}
@@ -88,7 +88,7 @@
   <div class="choice-grid">
     {#each STARTERS as starter (starter.id)}
       <button type="button" class="choice" onclick={() => openProject(createDocument(starter.kind))}>
-        <span class="preview-mini" class:card={starter.kind === 'caption-card'} class:photo={starter.kind === 'photo-graphic'} aria-hidden="true"></span>
+        <span class="preview-mini" class:card={starter.kind === 'caption-card'} class:photo={starter.kind === 'photo-graphic'} class:video={starter.kind === 'video'} aria-hidden="true"></span>
         <span class="choice-copy">
           <strong>{starter.name}</strong>
           <span>{starter.detail}</span>
@@ -107,10 +107,10 @@
         {#each projects.slice(0, 8) as project (project.id)}
           <div class="row">
             <a class="row-main" href="{resolve('/edit')}?id={encodeURIComponent(project.id)}">
-              <span class="thumb" class:card={project.kind === 'caption-card'} class:photo={project.kind === 'photo-graphic'} aria-hidden="true"></span>
+              <span class="thumb" class:card={project.kind === 'caption-card'} class:photo={project.kind === 'photo-graphic'} class:video={project.kind === 'video'} aria-hidden="true"></span>
               <span class="item-copy">
                 <strong>{project.name}</strong>
-                <span>{project.kind === 'caption-card' ? 'Text card' : 'Photo graphic'}</span>
+                <span>{project.kind === 'caption-card' ? 'Text card' : project.kind === 'video' ? 'Video' : 'Photo graphic'}</span>
               </span>
             </a>
             <button type="button" class="texty" aria-label={`Remove ${project.name}`} onclick={() => removeProject(project)}>Remove</button>
@@ -132,7 +132,7 @@
             <span class="template-swatch" style:background={template.document.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad'} aria-hidden="true"></span>
             <span class="item-copy">
               <strong>{template.name}</strong>
-              <span>{template.kind === 'caption-card' ? 'Text card' : 'Photo graphic'} · headline starts empty</span>
+              <span>{template.kind === 'caption-card' ? 'Text card' : template.kind === 'video' ? 'Video' : 'Photo graphic'} · headline starts empty</span>
             </span>
           </button>
         {/each}

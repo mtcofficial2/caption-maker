@@ -201,6 +201,29 @@ export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, ima
   };
 }
 
+export function paintCaptionOnFrame(context: CanvasRenderingContext2D, doc: DesignDocument, measurer: Measurer) {
+  const card = measureCard(doc, measurer);
+  const frame = frameSize(doc, card);
+  const left = (frame.width - card.width) / 2;
+  const top = (frame.height * doc.overlay.topPercent) / 100;
+  context.save();
+  context.translate(left, top);
+  if (doc.overlay.shadow) {
+    context.save();
+    context.shadowColor = doc.overlay.shadow.color;
+    context.shadowBlur = doc.overlay.shadow.blur;
+    context.shadowOffsetY = doc.overlay.shadow.offsetY;
+    roundRectPath(context, 0, 0, card.width, card.height, card.radius);
+    context.fillStyle = blockByRole(doc, 'masthead')?.fill ?? '#0750ad';
+    context.fill();
+    context.restore();
+  }
+  paintCard(context, doc, card, measurer);
+  context.restore();
+  const tag = blockByRole(doc, 'tagline');
+  if (tag) paintTagline(context, tag, frame.width, frame.height, measurer);
+}
+
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

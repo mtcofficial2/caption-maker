@@ -329,7 +329,7 @@ button.install:active { background: var(--accent-press); }
 }
 
 .choice-grid, .stack { display: grid; gap: 12px; }
-.choice-grid { grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 40px; }
+.choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 40px; }
 .stack { margin-top: 8px; }
 .choice, .panel {
   background: var(--panel);
@@ -393,6 +393,14 @@ button.install:active { background: var(--accent-press); }
     linear-gradient(#0750ad, #0750ad) 12% 66% / 76% 12% no-repeat,
     linear-gradient(160deg, #8ea4bb 0%, #243447 68%, #15202b 100%);
 }
+.preview-mini.video {
+  background:
+    linear-gradient(#0750ad, #0750ad) 14% 58% / 72% 8% no-repeat,
+    linear-gradient(#fff, #fff) 14% 66% / 72% 18% no-repeat,
+    linear-gradient(#0750ad, #0750ad) 14% 84% / 72% 7% no-repeat,
+    linear-gradient(180deg, #243447 0%, #10161e 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
 .thumb {
   width: 52px;
   height: 36px;
@@ -413,6 +421,12 @@ button.install:active { background: var(--accent-press); }
     linear-gradient(#fff, #fff) 14% 38% / 72% 28% no-repeat,
     linear-gradient(#0750ad, #0750ad) 14% 66% / 72% 14% no-repeat,
     linear-gradient(165deg, #8ea4bb, #1d2c3d);
+}
+.thumb.video {
+  background:
+    linear-gradient(#0750ad, #0750ad) 16% 52% / 68% 10% no-repeat,
+    linear-gradient(#fff, #fff) 16% 62% / 68% 22% no-repeat,
+    linear-gradient(180deg, #243447, #10161e);
 }
 
 .list {
@@ -859,6 +873,22 @@ button.texty:disabled, button.texty:disabled:hover {
 .file-btn { display: inline-flex; align-items: center; justify-content: center; }
 .export-note:empty { display: none; }
 .export-note { margin: 10px 0 0; }
+.video-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.video-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin-top: 10px;
+}
+.video-progress { flex: 1; min-width: 8rem; height: 0.45rem; accent-color: var(--accent); }
 .checker {
   margin-top: 12px;
   border-radius: var(--radius-lg);
@@ -886,6 +916,7 @@ button.texty:disabled, button.texty:disabled:hover {
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 .checker.frame {
+  position: relative;
   contain: none;
   width: fit-content;
   max-width: 100%;

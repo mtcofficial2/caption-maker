@@ -1,6 +1,7 @@
 <script lang="ts">
   import { FONT_GROUPS, FONTS, fontStack } from '#lib/catalog/fonts.js';
   import { CARD_HEADLINE, CARD_PUBLICATION, CARD_WIDTHS, PALETTES, PHOTO_HEADLINE, PHOTO_PUBLICATION, ASPECTS } from '#lib/catalog/presets.js';
+  import { SOCIALS, VIDEO_ASPECTS } from '#lib/video/settings.js';
   import { createId, nowIso } from '#lib/document/id.js';
   import { normalizeHex } from '#lib/document/color.js';
   import type { BlockRole, DesignDocument, UserTemplate } from '#lib/document/types.js';
@@ -21,8 +22,9 @@
   } = $props();
 
   const kindTemplates = $derived(templates.filter((item) => item.kind === session.doc.kind));
-  const headlineRange = $derived(session.doc.kind === 'photo-graphic' ? PHOTO_HEADLINE : CARD_HEADLINE);
-  const publicationRange = $derived(session.doc.kind === 'photo-graphic' ? PHOTO_PUBLICATION : CARD_PUBLICATION);
+  const headlineRange = $derived(session.doc.kind === 'caption-card' ? CARD_HEADLINE : PHOTO_HEADLINE);
+  const publicationRange = $derived(session.doc.kind === 'caption-card' ? CARD_PUBLICATION : PHOTO_PUBLICATION);
+  const video = $derived(session.doc.video);
   const color = $derived(session.doc.blocks.find((block) => block.role === 'masthead')?.fill ?? '#0750ad');
   const headlineSize = $derived.by(() => {
     const size = session.doc.blocks.find((block) => block.role === 'headline')?.font.size;
@@ -211,7 +213,7 @@
         <input id="footer" type="text" maxlength="140" value={blockText(session.doc, 'footer')} oninput={(event) => session.setText('footer', event.currentTarget.value)} />
       </div>
     {/if}
-    {#if session.doc.kind === 'photo-graphic'}
+    {#if session.doc.kind !== 'caption-card'}
       <div class="field">
         <label for="tagline">Bottom line</label>
         <input id="tagline" type="text" maxlength="180" value={blockText(session.doc, 'tagline')} oninput={(event) => session.setText('tagline', event.currentTarget.value)} />
@@ -322,7 +324,7 @@
       <div class="field">
         <label for="aspect">Canvas size</label>
         <select id="aspect" value={session.doc.canvas.aspectRatio} onchange={(event) => session.setAspect(event.currentTarget.value)}>
-          {#each ASPECTS as aspect (aspect.id)}
+          {#each session.doc.kind === 'video' ? VIDEO_ASPECTS.map((id) => ({ id, label: id })) : ASPECTS as aspect (aspect.id)}
             <option value={aspect.id}>{aspect.label}</option>
           {/each}
         </select>
@@ -339,7 +341,7 @@
           <label for="topPercent">Caption position</label>
           <span>{session.doc.overlay.topPercent}%</span>
         </div>
-        <input id="topPercent" type="range" min="2" max="45" value={session.doc.overlay.topPercent} style:--fill={fill(session.doc.overlay.topPercent, 2, 45)} aria-valuetext="{session.doc.overlay.topPercent} percent" oninput={(event) => session.setTopPercent(Number(event.currentTarget.value))} />
+        <input id="topPercent" type="range" min={session.doc.kind === 'video' ? 8 : 2} max={session.doc.kind === 'video' ? 78 : 45} value={session.doc.overlay.topPercent} style:--fill={fill(session.doc.overlay.topPercent, session.doc.kind === 'video' ? 8 : 2, session.doc.kind === 'video' ? 78 : 45)} aria-valuetext="{session.doc.overlay.topPercent} percent" oninput={(event) => session.setTopPercent(Number(event.currentTarget.value))} />
       </div>
     {/if}
     <div class="field">
@@ -350,6 +352,62 @@
       <input id="radius" type="range" min="0" max="36" value={session.doc.overlay.radius} style:--fill={fill(session.doc.overlay.radius, 0, 36)} aria-valuetext="{session.doc.overlay.radius} pixels" oninput={(event) => session.setRadius(Number(event.currentTarget.value))} />
     </div>
   </details>
+
+  {#if session.doc.kind === 'video' && video}
+    <details class="section" open>
+      <summary>Video</summary>
+      <label class="check"><input type="checkbox" checked={video.showBrand} onchange={(event) => session.setVideo('showBrand', event.currentTarget.checked)} /> Brand mark</label>
+      <div class="field">
+        <label for="brandName">Brand name</label>
+        <input id="brandName" type="text" maxlength="40" value={video.brandName} oninput={(event) => session.setVideo('brandName', event.currentTarget.value)} />
+      </div>
+      <label class="check"><input type="checkbox" checked={video.showDate} onchange={(event) => session.setVideo('showDate', event.currentTarget.checked)} /> Date</label>
+      <div class="field">
+        <label for="videoDate">Date</label>
+        <input id="videoDate" type="date" value={video.date} oninput={(event) => session.setVideo('date', event.currentTarget.value)} />
+      </div>
+      <label class="check"><input type="checkbox" checked={video.showFrame} onchange={(event) => session.setVideo('showFrame', event.currentTarget.checked)} /> Frame</label>
+      <div class="field">
+        <div class="label-row">
+          <label for="gradient">Shade</label>
+          <span>{video.gradient}%</span>
+        </div>
+        <input id="gradient" type="range" min="0" max="100" value={video.gradient} style:--fill={fill(video.gradient, 0, 100)} oninput={(event) => session.setVideo('gradient', Number(event.currentTarget.value))} />
+      </div>
+      <label class="check"><input type="checkbox" checked={video.showBug} onchange={(event) => session.setVideo('showBug', event.currentTarget.checked)} /> Footer mark</label>
+      <div class="field">
+        <label for="bugText">Footer mark</label>
+        <input id="bugText" type="text" maxlength="40" value={video.footerText} oninput={(event) => session.setVideo('footerText', event.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <span class="field-label">Social marks</span>
+        {#each SOCIALS as id (id)}
+          <label class="check">
+            <input type="checkbox" checked={video.socials[id]} onchange={(event) => session.setSocial(id, event.currentTarget.checked)} />
+            {id === 'x' ? 'X' : id === 'tiktok' ? 'TikTok' : id[0].toUpperCase() + id.slice(1)}
+          </label>
+        {/each}
+      </div>
+      {#if session.doc.canvas.background.type === 'video'}
+        <div class="field">
+          <label for="videoFit">Video display</label>
+          <select id="videoFit" value={session.doc.canvas.background.fit} onchange={(event) => session.setFit(event.currentTarget.value === 'contain' ? 'contain' : 'cover')}>
+            <option value="cover">Fill frame</option>
+            <option value="contain">Show the full video</option>
+          </select>
+        </div>
+      {/if}
+      <div class="field">
+        <label for="trimStart">Start (seconds)</label>
+        <input id="trimStart" type="number" min="0" step="0.1" value={video.trimStart} oninput={(event) => session.setVideo('trimStart', Number(event.currentTarget.value) || 0)} />
+      </div>
+      <div class="field">
+        <label for="trimEnd">End (seconds, 0 uses the file)</label>
+        <input id="trimEnd" type="number" min="0" step="0.1" value={video.trimEnd} oninput={(event) => session.setVideo('trimEnd', Number(event.currentTarget.value) || 0)} />
+        <p class="hint">Exports stop at 45 seconds. The video file is not uploaded with the account.</p>
+      </div>
+    </details>
+  {/if}
 
   {#if session.doc.kind === 'photo-graphic' && session.doc.canvas.background.type === 'image'}
     <details class="section">

@@ -14,12 +14,20 @@ export type PreferenceRecord = {
   updatedAt: string;
 };
 
+export type ClipRecord = {
+  projectId: string;
+  blob: Blob;
+  type: string;
+  duration: number;
+};
+
 export class ChameleonDB extends Dexie {
   projects!: Table<DesignDocument, string>;
   templates!: Table<UserTemplate, string>;
   assets!: Table<AssetRecord, string>;
   outbox!: Table<OutboxRecord, number>;
   preferences!: Table<PreferenceRecord, string>;
+  clips!: Table<ClipRecord, string>;
 
   constructor() {
     super('chameleon');
@@ -40,6 +48,14 @@ export class ChameleonDB extends Dexie {
       assets: 'id',
       outbox: '++seq',
       preferences: 'id'
+    });
+    this.version(4).stores({
+      projects: 'id, updatedAt',
+      templates: 'id, name, updatedAt',
+      assets: 'id',
+      outbox: '++seq',
+      preferences: 'id',
+      clips: 'projectId'
     });
   }
 }

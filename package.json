@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
-    "dexie": "4.4.7"
+    "dexie": "4.4.7",
+    "mp4-muxer": "^5.2.1"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "4.0.1",

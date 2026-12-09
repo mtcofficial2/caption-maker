@@ -1,8 +1,9 @@
 import { FONTS } from '#lib/catalog/fonts.js';
 import { normalizeHex } from '#lib/document/color.js';
-import type { Align, Background, BlockRole, DesignDocument, Fit, FontToken, Kind, TextBlock } from '#lib/document/types.js';
+import type { Align, Background, BlockRole, DesignDocument, Fit, FontToken, Kind, TextBlock, VideoSettings } from '#lib/document/types.js';
+import { readVideoSettings } from '#lib/video/settings.js';
 
-const KINDS = new Set<Kind>(['caption-card', 'photo-graphic']);
+const KINDS = new Set<Kind>(['caption-card', 'photo-graphic', 'video']);
 const ROLES = new Set<BlockRole>(['masthead', 'headline', 'footer', 'tagline']);
 const FAMILIES = new Set<FontToken>(FONTS.map((font) => font.id));
 const ALIGNS = new Set<Align>(['left', 'center', 'right']);
@@ -63,6 +64,16 @@ function parseBackground(value: unknown): Background | null {
   if (value.type === 'solid') {
     const color = normalizeHex(value.color);
     return color ? { type: 'solid', color } : null;
+  }
+  if (value.type === 'video') {
+    const fit = value.fit;
+    const fallback = normalizeHex(value.fallback) ?? '#101216';
+    const focus = value.focus;
+    if (typeof fit !== 'string' || !FITS.has(fit as Fit) || !isRecord(focus)) return null;
+    const x = numberIn(focus.x, 0, 1);
+    const y = numberIn(focus.y, 0, 1);
+    if (x === null || y === null) return null;
+    return { type: 'video', fit: fit as Fit, focus: { x, y }, fallback };
   }
   if (value.type !== 'image') return null;
   const fit = value.fit;
@@ -127,9 +138,13 @@ export function validateDesign(value: unknown): { ok: true; doc: DesignDocument 
   const createdAt = text(value.createdAt, 40);
   const updatedAt = text(value.updatedAt, 40);
   const filename = text(exp.filename, 80);
-  if (!id || !name || !starterId || !createdAt || !updatedAt || !filename || exp.format !== 'png') {
+  if (!id || !name || !starterId || !createdAt || !updatedAt || !filename || (exp.format !== 'png' && exp.format !== 'mp4')) {
     return { ok: false, error: 'The design is missing a name or file setting.' };
   }
+  if (kind === 'video' && background.type !== 'video') {
+    return { ok: false, error: 'The video design is missing its frame.' };
+  }
+  const video: VideoSettings | undefined = kind === 'video' ? readVideoSettings(value.video) : undefined;
   const templateId = value.templateId === null ? null : text(value.templateId, 80);
   if (templateId === null && value.templateId !== null) return { ok: false, error: 'The template reference could not be read.' };
   const showFooter = value.showFooter === false ? false : true;
@@ -154,8 +169,9 @@ export function validateDesign(value: unknown): { ok: true; doc: DesignDocument 
         background
       },
       overlay: { widthPercent, topPercent, radius, shadow },
-      export: { format: 'png', pixelRatio, filename },
-      blocks: parsed
+      export: { format: exp.format === 'mp4' ? 'mp4' : 'png', pixelRatio, filename },
+      blocks: parsed,
+      ...(video ? { video } : {})
     }
   };
 }

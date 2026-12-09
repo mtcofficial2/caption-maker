@@ -2,7 +2,8 @@ import { CARD_HEADLINE, CARD_PUBLICATION, HEADLINE_TYPE, heightForAspect, PHOTO_
 import { createDocument } from '#lib/catalog/starters.js';
 import { FONT_STACK } from '#lib/catalog/fonts.js';
 import { normalizeHex } from '#lib/document/color.js';
-import type { DesignDocument, Fit, FontToken, TextBlock } from '#lib/document/types.js';
+import type { DesignDocument, Fit, FontToken, SocialId, TextBlock, VideoSettings } from '#lib/document/types.js';
+import { defaultVideoSettings } from '#lib/video/settings.js';
 import { db, storageMessage } from '#lib/persist/db.js';
 import { rememberProject } from '#lib/persist/preferences.js';
 import { putProject } from '#lib/persist/projects.js';
@@ -45,8 +46,8 @@ export class EditorSession {
     const head = doc.blocks.find((block) => block.role === 'headline');
     let repaired = false;
     if (mast && head) {
-      const publication = doc.kind === 'photo-graphic' ? PHOTO_PUBLICATION.value : CARD_PUBLICATION.value;
-      const headline = doc.kind === 'photo-graphic' ? PHOTO_HEADLINE.value : CARD_HEADLINE.value;
+      const publication = doc.kind === 'caption-card' ? CARD_PUBLICATION.value : PHOTO_PUBLICATION.value;
+      const headline = doc.kind === 'caption-card' ? CARD_HEADLINE.value : PHOTO_HEADLINE.value;
       const headSize = typeof head.font.size === 'number' ? head.font.size : headline;
       const mastSize = mast.font.size;
       const legacyCoupling =
@@ -207,7 +208,21 @@ export class EditorSession {
 
   setFit(fit: Fit) {
     this.commit('fit', (draft) => {
-      if (draft.canvas.background.type === 'image') draft.canvas.background.fit = fit;
+      if (draft.canvas.background.type === 'image' || draft.canvas.background.type === 'video') draft.canvas.background.fit = fit;
+    });
+  }
+
+  setVideo<K extends keyof VideoSettings>(key: K, value: VideoSettings[K]) {
+    this.commit('video:' + key, (draft) => {
+      const video = draft.video ?? defaultVideoSettings();
+      draft.video = { ...video, [key]: value };
+    });
+  }
+
+  setSocial(id: SocialId, on: boolean) {
+    this.commit('social:' + id, (draft) => {
+      const video = draft.video ?? defaultVideoSettings();
+      draft.video = { ...video, socials: { ...video.socials, [id]: on } };
     });
   }
 

@@ -1,6 +1,6 @@
 export const SCHEMA_VERSION = 1;
 
-export type Kind = 'caption-card' | 'photo-graphic';
+export type Kind = 'caption-card' | 'photo-graphic' | 'video';
 export type FontToken =
   | 'sans'
   | 'serif'
@@ -58,7 +58,31 @@ export type ImageBackground = {
   scrim: boolean;
 };
 
-export type Background = { type: 'transparent' } | { type: 'solid'; color: string } | ImageBackground;
+export type VideoBackground = {
+  type: 'video';
+  fit: Fit;
+  focus: { x: number; y: number };
+  fallback: string;
+};
+
+export type Background = { type: 'transparent' } | { type: 'solid'; color: string } | ImageBackground | VideoBackground;
+
+export type SocialId = 'facebook' | 'tiktok' | 'instagram' | 'x' | 'youtube';
+
+export type VideoSettings = {
+  showBrand: boolean;
+  brandName: string;
+  showDate: boolean;
+  date: string;
+  showFrame: boolean;
+  gradient: number;
+  showBug: boolean;
+  footerText: string;
+  socials: Record<SocialId, boolean>;
+  trimStart: number;
+  trimEnd: number;
+  sourceDuration: number;
+};
 
 export type Shadow = { color: string; blur: number; offsetY: number };
 
@@ -86,11 +110,12 @@ export type DesignDocument = {
     shadow: Shadow | null;
   };
   export: {
-    format: 'png';
+    format: 'png' | 'mp4';
     pixelRatio: number;
     filename: string;
   };
   blocks: TextBlock[];
+  video?: VideoSettings;
 };
 
 export type UserTemplate = {
