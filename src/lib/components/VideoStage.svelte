@@ -329,12 +329,14 @@
           progress = value;
         }
       });
-      const url = URL.createObjectURL(result.blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = result.filename;
-      link.click();
-      URL.revokeObjectURL(url);
+      if (result.delivered !== 'device') {
+        const url = URL.createObjectURL(result.blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = result.filename;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
       session.exportState = result.note;
     } catch (error) {
       if (isStaleModuleError(error)) {

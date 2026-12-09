@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createVideo } from '#lib/catalog/starters.js';
 import { validateDesign } from '#lib/document/validate.js';
 import { SOCIAL_GLYPHS } from '#lib/video/icons.js';
-import { chromeLayout, clampTrim, defaultVideoSettings, formatClock, formatDateChip, headerBottom, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
+import { chromeLayout, clampTrim, defaultVideoSettings, exportBitrate, exportFrameSize, formatClock, formatDateChip, headerBottom, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
 
 describe('videoOutputSize', () => {
   it('exports 1080-wide frames with even heights', () => {
@@ -10,6 +10,33 @@ describe('videoOutputSize', () => {
     expect(videoOutputSize('4/5')).toEqual({ width: 1080, height: 1350 });
     expect(videoOutputSize('1/1')).toEqual({ width: 1080, height: 1080 });
     expect(videoOutputSize('nope').height % 2).toBe(0);
+  });
+
+  it('offers 720p and never goes past 1080p', () => {
+    expect(videoOutputSize('9/16', '720')).toEqual({ width: 720, height: 1280 });
+    expect(videoOutputSize('4/5', '720')).toEqual({ width: 720, height: 900 });
+    expect(videoOutputSize('1/1', '720')).toEqual({ width: 720, height: 720 });
+    expect(Math.max(videoOutputSize('9/16', '1080').width, videoOutputSize('9/16', '1080').height)).toBeLessThanOrEqual(1920);
+  });
+});
+
+describe('exportFrameSize', () => {
+  it('keeps 1080p when the source is larger and shrinks when the source is smaller', () => {
+    expect(exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 2160, sourceHeight: 3840, fit: 'cover' })).toEqual({
+      width: 1080,
+      height: 1920,
+      limitedBySource: false
+    });
+    const smaller = exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 720, sourceHeight: 1280, fit: 'cover' });
+    expect(smaller.limitedBySource).toBe(true);
+    expect(smaller.width).toBeLessThanOrEqual(720);
+    expect(smaller.height).toBeLessThanOrEqual(1280);
+    expect(Math.max(smaller.width / 720, smaller.height / 1280)).toBeLessThanOrEqual(1);
+    const optional = exportFrameSize({ aspect: '9/16', quality: '720', sourceWidth: 1920, sourceHeight: 1080, fit: 'contain' });
+    expect(optional).toEqual({ width: 720, height: 1280, limitedBySource: false });
+    expect(exportBitrate(1080, 1920)).toBe(6_000_000);
+    expect(exportBitrate(720, 1280)).toBeLessThan(6_000_000);
+    expect(defaultVideoSettings(new Date('2026-12-09T00:00:00Z')).exportQuality).toBe('1080');
   });
 });
 
@@ -106,5 +133,8 @@ describe('readVideoSettings', () => {
     expect(moved.frame).toBe('minimal');
     expect(moved.captionX).toBe(0.2);
     expect(moved.dateStrip).toBe('#112233');
+    expect(read.exportQuality).toBe('1080');
+    expect(readVideoSettings({ exportQuality: '720' }, today).exportQuality).toBe('720');
+    expect(readVideoSettings({ exportQuality: '2160' } as unknown as { exportQuality?: '1080' | '720' }, today).exportQuality).toBe('1080');
   });
 });

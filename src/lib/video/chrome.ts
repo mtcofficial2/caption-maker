@@ -301,6 +301,27 @@ export function paintVideoChrome(
   return { card, icons };
 }
 
+function sourcePixelSize(source: CanvasImageSource): { width: number; height: number } {
+  if (typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement) {
+    return { width: source.videoWidth, height: source.videoHeight };
+  }
+  if (typeof VideoFrame !== 'undefined' && source instanceof VideoFrame) {
+    return { width: source.displayWidth || source.codedWidth, height: source.displayHeight || source.codedHeight };
+  }
+  const record = source as CanvasImageSource & {
+    videoWidth?: number;
+    videoHeight?: number;
+    naturalWidth?: number;
+    naturalHeight?: number;
+    width?: number;
+    height?: number;
+  };
+  return {
+    width: Number(record.videoWidth || record.naturalWidth || record.width) || 0,
+    height: Number(record.videoHeight || record.naturalHeight || record.height) || 0
+  };
+}
+
 export function drawFitted(
   context: CanvasRenderingContext2D,
   source: CanvasImageSource,
@@ -309,8 +330,7 @@ export function drawFitted(
   fit: 'cover' | 'contain',
   focus: { x: number; y: number }
 ) {
-  const width = source instanceof HTMLVideoElement ? source.videoWidth : 'width' in source ? Number(source.width) : 1;
-  const height = source instanceof HTMLVideoElement ? source.videoHeight : 'height' in source ? Number(source.height) : 1;
+  const { width, height } = sourcePixelSize(source);
   if (!width || !height) return;
   const scale = fit === 'cover' ? Math.max(frameW / width, frameH / height) : Math.min(frameW / width, frameH / height);
   const dw = width * scale;

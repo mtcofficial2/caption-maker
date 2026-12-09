@@ -359,6 +359,18 @@
     <details class="section" open>
       <summary>Video</summary>
       <div class="field">
+        <label for="exportQuality">Export quality</label>
+        <select
+          id="exportQuality"
+          value={video.exportQuality}
+          onchange={(event) => session.setVideo('exportQuality', event.currentTarget.value === '720' ? '720' : '1080')}
+        >
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+        </select>
+        <p class="hint">1080p is the default and the maximum. 720p is optional. A smaller source stays at its own size.</p>
+      </div>
+      <div class="field">
         <label for="frameStyle">Frame</label>
         <select id="frameStyle" value={video.frame} onchange={(event) => session.setVideo('frame', event.currentTarget.value === 'minimal' ? 'minimal' : 'newsroom')}>
           <option value="newsroom">Newsroom</option>

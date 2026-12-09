@@ -88,6 +88,8 @@ export type VideoSettings = {
   trimStart: number;
   trimEnd: number;
   sourceDuration: number;
+  /** 1080 is the default and the maximum. 720 is the smaller optional export. */
+  exportQuality: '1080' | '720';
 };
 
 export type Shadow = { color: string; blur: number; offsetY: number };

@@ -1,0 +1,346 @@
+package app.chameleon.caption;
+
+import android.content.ContentValues;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.util.Base64;
+import androidx.annotation.OptIn;
+import androidx.core.content.FileProvider;
+import androidx.media3.common.Effect;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.effect.BitmapOverlay;
+import androidx.media3.effect.Crop;
+import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.Presentation;
+import androidx.media3.effect.StaticOverlaySettings;
+import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.DefaultEncoderFactory;
+import androidx.media3.transformer.EditedMediaItem;
+import androidx.media3.transformer.Effects;
+import androidx.media3.transformer.ExportException;
+import androidx.media3.transformer.ExportResult;
+import androidx.media3.transformer.ProgressHolder;
+import androidx.media3.transformer.Transformer;
+import androidx.media3.transformer.VideoEncoderSettings;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.common.collect.ImmutableList;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Hardware export. Media3 Transformer decodes and encodes with MediaCodec and composites the
+ * caption bitmap on the GPU. One decoded source frame becomes one output frame.
+ */
+@OptIn(markerClass = UnstableApi.class)
+@CapacitorPlugin(name = "ChameleonExport")
+public class ChameleonExportPlugin extends Plugin {
+    private FileOutputStream sourceStream;
+    private Transformer transformer;
+    private PluginCall activeCall;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ProgressHolder progressHolder = new ProgressHolder();
+    private final Runnable progressPoll = new Runnable() {
+        @Override
+        public void run() {
+            Transformer current = transformer;
+            if (current == null) return;
+            int state = current.getProgress(progressHolder);
+            if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                JSObject data = new JSObject();
+                data.put("value", progressHolder.progress / 100.0);
+                notifyListeners("progress", data);
+            }
+            mainHandler.postDelayed(this, 200);
+        }
+    };
+
+    private File sourceFile() {
+        return new File(getContext().getCacheDir(), "chameleon-source.mp4");
+    }
+
+    @PluginMethod
+    public void beginFile(PluginCall call) {
+        try {
+            closeSource();
+            File file = sourceFile();
+            if (file.exists() && !file.delete()) {
+                call.reject("The previous video could not be replaced.");
+                return;
+            }
+            sourceStream = new FileOutputStream(file);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("The video could not be prepared.");
+        }
+    }
+
+    @PluginMethod
+    public void appendFile(PluginCall call) {
+        String data = call.getString("data");
+        if (data == null || sourceStream == null) {
+            call.reject("The video file is not open.");
+            return;
+        }
+        try {
+            sourceStream.write(Base64.decode(data, Base64.DEFAULT));
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("The video could not be written.");
+        }
+    }
+
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        mainHandler.post(() -> {
+            if (transformer != null) transformer.cancel();
+            stopProgress();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void export(PluginCall call) {
+        try {
+            closeSource();
+        } catch (Exception error) {
+            call.reject("The video could not be closed.");
+            return;
+        }
+        if (getActivity() == null) {
+            call.reject("The app is not on screen.");
+            return;
+        }
+        activeCall = call;
+        getActivity().runOnUiThread(() -> startExport(call));
+    }
+
+    private void startExport(PluginCall call) {
+        try {
+            int width = positive(call.getInt("width"), 1080);
+            int height = positive(call.getInt("height"), 1920);
+            double trimStart = number(call.getDouble("trimStart"), 0);
+            double trimEnd = number(call.getDouble("trimEnd"), 0);
+            String fit = call.getString("fit", "cover");
+            float focusX = number(call.getFloat("focusX"), 0.5f).floatValue();
+            float focusY = number(call.getFloat("focusY"), 0.5f).floatValue();
+            int bitrate = positive(call.getInt("bitrate"), 6_000_000);
+            String filename = call.getString("filename", "chameleon-video.mp4");
+            Bitmap overlay = decodeOverlay(call.getString("overlay"));
+            if (overlay == null) {
+                call.reject("The caption overlay could not be read.");
+                return;
+            }
+            File output = new File(getContext().getCacheDir(), "chameleon-export.mp4");
+            if (output.exists() && !output.delete()) {
+                call.reject("The previous export could not be replaced.");
+                return;
+            }
+            int[] display = displaySize(sourceFile());
+            List<Effect> effects = new ArrayList<>();
+            if ("cover".equals(fit)) {
+                Crop crop = coverCrop(display[0], display[1], width, height, focusX, focusY);
+                if (crop != null) effects.add(crop);
+            }
+            effects.add(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT));
+            effects.add(new OverlayEffect(ImmutableList.of(new CaptionOverlay(overlay))));
+            MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.fromFile(sourceFile()));
+            long startMs = Math.max(0, Math.round(trimStart * 1000));
+            long endMs = Math.round(trimEnd * 1000);
+            if (endMs > startMs) {
+                item.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(startMs)
+                    .setEndPositionMs(endMs)
+                    .build());
+            }
+            EditedMediaItem edited = new EditedMediaItem.Builder(item.build())
+                .setEffects(new Effects(ImmutableList.<AudioProcessor>of(), effects))
+                .build();
+            transformer = new Transformer.Builder(getContext())
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(new DefaultEncoderFactory.Builder(getContext())
+                    .setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder()
+                        .setBitrate(bitrate)
+                        .build())
+                    .setEnableFallback(true)
+                    .build())
+                .addListener(new Transformer.Listener() {
+                    @Override
+                    public void onCompleted(Composition composition, ExportResult exportResult) {
+                        stopProgress();
+                        deliver(output, filename, call);
+                    }
+
+                    @Override
+                    public void onError(Composition composition, ExportResult exportResult, ExportException exception) {
+                        stopProgress();
+                        transformer = null;
+                        call.reject(exception.getMessage() == null ? "The video could not be created." : exception.getMessage());
+                    }
+                })
+                .build();
+            transformer.start(edited, output.getAbsolutePath());
+            mainHandler.post(progressPoll);
+        } catch (Exception error) {
+            stopProgress();
+            call.reject(error.getMessage() == null ? "The video could not be created." : error.getMessage());
+        }
+    }
+
+    private void deliver(File output, String filename, PluginCall call) {
+        transformer = null;
+        String note = "Use the share sheet to save the video.";
+        Uri shareUri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri != null) {
+                    try (OutputStream out = getContext().getContentResolver().openOutputStream(uri);
+                         InputStream in = new FileInputStream(output)) {
+                        if (out == null) throw new IllegalStateException("Downloads is not available.");
+                        byte[] buffer = new byte[16384];
+                        int read;
+                        while ((read = in.read(buffer)) >= 0) out.write(buffer, 0, read);
+                    }
+                    values.clear();
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContext().getContentResolver().update(uri, values, null, null);
+                    shareUri = uri;
+                    note = "Saved to Downloads.";
+                }
+            }
+        } catch (Exception ignored) {
+            shareUri = null;
+        }
+        if (shareUri == null) {
+            shareUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", output);
+        }
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("video/mp4");
+        share.putExtra(Intent.EXTRA_STREAM, shareUri);
+        share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (getActivity() != null) getActivity().startActivity(Intent.createChooser(share, "Save video"));
+        JSObject result = new JSObject();
+        result.put("note", note);
+        call.resolve(result);
+    }
+
+    private void stopProgress() {
+        mainHandler.removeCallbacks(progressPoll);
+    }
+
+    private void closeSource() throws Exception {
+        if (sourceStream != null) {
+            sourceStream.close();
+            sourceStream = null;
+        }
+    }
+
+    private static Bitmap decodeOverlay(String data) {
+        if (data == null || data.isEmpty()) return null;
+        byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    }
+
+    private int[] displaySize(File file) {
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(file.getAbsolutePath());
+            int width = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+            int height = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+            String rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+            if ("90".equals(rotation) || "270".equals(rotation)) {
+                int swap = width;
+                width = height;
+                height = swap;
+            }
+            return new int[] { Math.max(2, width), Math.max(2, height) };
+        } catch (Exception error) {
+            return new int[] { 1080, 1920 };
+        } finally {
+            try {
+                retriever.release();
+            } catch (Exception ignored) {
+                /* The size fallback above is enough. */
+            }
+        }
+    }
+
+    /** Matches the web cover fit: focus is the fraction of overflow kept off the left and top. */
+    private static Crop coverCrop(int srcW, int srcH, int outW, int outH, float focusX, float focusY) {
+        if (srcW < 2 || srcH < 2 || outW < 2 || outH < 2) return null;
+        float scale = Math.max(outW / (float) srcW, outH / (float) srcH);
+        float cropW = outW / scale;
+        float cropH = outH / scale;
+        float left = (srcW - cropW) * clamp01(focusX);
+        float top = (srcH - cropH) * clamp01(focusY);
+        float leftN = left / srcW * 2f - 1f;
+        float rightN = (left + cropW) / srcW * 2f - 1f;
+        float topN = 1f - top / srcH * 2f;
+        float bottomN = 1f - (top + cropH) / srcH * 2f;
+        if (rightN - leftN > 1.98f && topN - bottomN > 1.98f) return null;
+        return new Crop(leftN, rightN, bottomN, topN);
+    }
+
+    private static float clamp01(float value) {
+        return Math.max(0f, Math.min(1f, value));
+    }
+
+    private static int positive(Integer value, int fallback) {
+        return value == null || value < 2 ? fallback : value;
+    }
+
+    private static double number(Double value, double fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static Float number(Float value, float fallback) {
+        return value == null ? fallback : value;
+    }
+
+    private static final class CaptionOverlay extends BitmapOverlay {
+        private final Bitmap bitmap;
+
+        private CaptionOverlay(Bitmap bitmap) {
+            this.bitmap = bitmap;
+        }
+
+        @Override
+        public Bitmap getBitmap(long presentationTimeUs) {
+            return bitmap;
+        }
+
+        @Override
+        public StaticOverlaySettings getOverlaySettings(long presentationTimeUs) {
+            float alpha = Math.min(1f, (presentationTimeUs / 1_000_000f) / 0.45f);
+            return new StaticOverlaySettings.Builder().setAlphaScale(alpha).build();
+        }
+    }
+}

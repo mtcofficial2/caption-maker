@@ -48,3 +48,14 @@ export async function ensureFonts(doc: DesignDocument): Promise<void> {
   await Promise.all([...faces].map((face) => document.fonts.load(face).catch(() => undefined)));
   await document.fonts.ready;
 }
+
+/** Caption text plus the Figtree and Oxygen faces drawn on the video frame. */
+export async function ensureVideoFonts(doc: DesignDocument): Promise<void> {
+  await ensureFonts(doc);
+  if (typeof document === 'undefined' || !document.fonts?.load) return;
+  await Promise.all(
+    ['700 48px Figtree, sans-serif', '400 32px Oxygen, sans-serif', '700 48px Oxygen, sans-serif'].map((face) =>
+      document.fonts.load(face).catch(() => undefined)
+    )
+  );
+}

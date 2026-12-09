@@ -9,6 +9,12 @@ export const SOCIALS = ['facebook', 'tiktok', 'instagram', 'x', 'youtube', 'what
 export type SocialId = (typeof SOCIALS)[number];
 export const MAX_EXPORT_SECONDS = 180;
 export const VIDEO_FPS = 30;
+export const EXPORT_QUALITIES = ['1080', '720'] as const;
+export type ExportQuality = (typeof EXPORT_QUALITIES)[number];
+export const DEFAULT_EXPORT_QUALITY: ExportQuality = '1080';
+/** 1080p. A portrait 9:16 frame is 1080×1920, and export never goes larger. */
+export const MAX_EXPORT_SHORT_EDGE = 1080;
+export const MAX_EXPORT_LONG_EDGE = 1920;
 
 export type SocialFlags = Record<SocialId, boolean>;
 
@@ -46,16 +52,62 @@ export function defaultVideoSettings(today = new Date()): VideoSettings {
     captionY: 0.7,
     trimStart: 0,
     trimEnd: 0,
-    sourceDuration: 0
+    sourceDuration: 0,
+    exportQuality: DEFAULT_EXPORT_QUALITY
   };
 }
 
-export function videoOutputSize(aspect: string): { width: number; height: number } {
+function evenDown(value: number): number {
+  const floored = Math.floor(value + 1e-4);
+  return Math.max(2, floored - (floored % 2));
+}
+
+export function videoOutputSize(aspect: string, quality: ExportQuality = DEFAULT_EXPORT_QUALITY): { width: number; height: number } {
   const safe = (VIDEO_ASPECTS as readonly string[]).includes(aspect) ? aspect : '9/16';
-  const width = 1080;
-  let height = heightForAspect(safe, width);
-  if (height % 2) height += 1;
-  return { width, height };
+  const shortEdge = quality === '720' ? 720 : MAX_EXPORT_SHORT_EDGE;
+  return sizeForWidth(safe, Math.min(shortEdge, MAX_EXPORT_SHORT_EDGE));
+}
+
+function sizeForWidth(aspect: string, width: number): { width: number; height: number } {
+  const evenWidth = evenDown(Math.min(width, MAX_EXPORT_SHORT_EDGE));
+  let height = heightForAspect(aspect, evenWidth);
+  if (height % 2) height -= 1;
+  height = Math.max(2, height);
+  const longEdge = Math.max(evenWidth, height);
+  if (longEdge <= MAX_EXPORT_LONG_EDGE) return { width: evenWidth, height };
+  const scale = MAX_EXPORT_LONG_EDGE / longEdge;
+  return sizeForWidth(aspect, evenWidth * scale);
+}
+
+/**
+ * Pixel size of an export. 1080p is the default and the ceiling. The frame is
+ * shrunk when drawing the source at the requested size would enlarge it.
+ */
+export function exportFrameSize(options: {
+  aspect: string;
+  quality?: ExportQuality | null;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  fit?: 'cover' | 'contain';
+}): { width: number; height: number; limitedBySource: boolean } {
+  const quality = options.quality === '720' ? '720' : DEFAULT_EXPORT_QUALITY;
+  const aspect = (VIDEO_ASPECTS as readonly string[]).includes(options.aspect) ? options.aspect : '9/16';
+  const requested = videoOutputSize(aspect, quality);
+  const srcW = options.sourceWidth ?? 0;
+  const srcH = options.sourceHeight ?? 0;
+  if (srcW < 2 || srcH < 2) return { ...requested, limitedBySource: false };
+  const fit = options.fit === 'contain' ? 'contain' : 'cover';
+  const drawn = (size: { width: number; height: number }) =>
+    fit === 'cover' ? Math.max(size.width / srcW, size.height / srcH) : Math.min(size.width / srcW, size.height / srcH);
+  if (!(drawn(requested) > 1.002)) return { ...requested, limitedBySource: false };
+  let sized = sizeForWidth(aspect, requested.width / drawn(requested));
+  while (drawn(sized) > 1.002 && sized.width > 2) sized = sizeForWidth(aspect, sized.width - 2);
+  return { ...sized, limitedBySource: true };
+}
+
+export function exportBitrate(width: number, height: number): number {
+  const ratio = (Math.max(2, width) * Math.max(2, height)) / (1080 * 1920);
+  return Math.max(800_000, Math.round(6_000_000 * ratio));
 }
 
 export function chromeLayout(width: number, height: number, frame: FrameStyle = 'newsroom'): ChromeLayout {
@@ -226,6 +278,7 @@ export function readVideoSettings(value: unknown, today = new Date()): VideoSett
     captionY: unit(row.captionY, base.captionY),
     trimStart: typeof row.trimStart === 'number' && row.trimStart >= 0 ? row.trimStart : 0,
     trimEnd: typeof row.trimEnd === 'number' && row.trimEnd >= 0 ? row.trimEnd : 0,
-    sourceDuration: typeof row.sourceDuration === 'number' && row.sourceDuration >= 0 ? row.sourceDuration : 0
+    sourceDuration: typeof row.sourceDuration === 'number' && row.sourceDuration >= 0 ? row.sourceDuration : 0,
+    exportQuality: row.exportQuality === '720' ? '720' : '1080'
   };
 }
