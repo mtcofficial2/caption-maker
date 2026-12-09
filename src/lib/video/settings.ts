@@ -96,7 +96,7 @@ export function chromeLayout(width: number, height: number, frame: FrameStyle = 
       h: height - margin * 2,
       radius: Math.round(width * 0.028),
       gap: Math.round(width * 0.2),
-      stroke: Math.round((width * 5) / 1080)
+      stroke: Math.round((width * 6) / 1080)
     },
     gradientTop: Math.round(height * 0.66),
     bug: { right: margin, bottom: Math.round(margin * 0.9), h: Math.round(width * 0.052) }
@@ -138,10 +138,24 @@ export function placeCaption(frameW: number, frameH: number, cardW: number, card
   };
 }
 
-export function snapCaption(x: number, y: number, cardW: number, cardH: number, frameW: number, frameH: number) {
+export function headerBottom(width: number, height: number, frame: FrameStyle = 'newsroom'): number {
+  const layout = chromeLayout(width, height, frame);
+  return Math.max(layout.brand.y + layout.brand.h, layout.date.y + layout.date.h) + Math.round(width * 0.012);
+}
+
+export function snapCaption(
+  x: number,
+  y: number,
+  cardW: number,
+  cardH: number,
+  frameW: number,
+  frameH: number,
+  frame: FrameStyle = 'newsroom'
+) {
   const tolX = frameW * 0.018;
   const tolY = frameH * 0.018;
   const safe = frameW * 0.04;
+  const topLine = headerBottom(frameW, frameH, frame);
   let cx = x * frameW;
   let cy = y * frameH;
   const guides: string[] = [];
@@ -163,8 +177,8 @@ export function snapCaption(x: number, y: number, cardW: number, cardH: number, 
     cx = frameW - safe - halfW;
     guides.push('right');
   }
-  if (Math.abs(cy - halfH - safe) < tolY) {
-    cy = safe + halfH;
+  if (Math.abs(cy - halfH - topLine) < tolY) {
+    cy = topLine + halfH;
     guides.push('top');
   }
   if (Math.abs(cy + halfH - (frameH - safe)) < tolY) {

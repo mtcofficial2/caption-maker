@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createVideo } from '#lib/catalog/starters.js';
 import { validateDesign } from '#lib/document/validate.js';
 import { SOCIAL_GLYPHS } from '#lib/video/icons.js';
-import { chromeLayout, clampTrim, defaultVideoSettings, formatClock, formatDateChip, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
+import { chromeLayout, clampTrim, defaultVideoSettings, formatClock, formatDateChip, headerBottom, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
 
 describe('videoOutputSize', () => {
   it('exports 1080-wide frames with even heights', () => {
@@ -23,8 +23,7 @@ describe('chromeLayout', () => {
     expect(layout.gradientTop).toBeGreaterThan(1920 / 2);
     expect(layout.frame.gap).toBeGreaterThan(40);
     expect(layout.style).toBe('newsroom');
-    expect(layout.frame.stroke).toBeGreaterThanOrEqual(4);
-    expect(layout.frame.stroke).toBeLessThanOrEqual(6);
+    expect(layout.frame.stroke).toBe(6);
     expect(layout.brand.h).toBeGreaterThan(1080 * 0.09);
   });
 });
@@ -52,6 +51,18 @@ describe('caption placement', () => {
     const snapped = snapCaption(0.505, 0.2, 400, 200, 1080, 1920);
     expect(snapped.x).toBeCloseTo(0.5, 2);
     expect(snapped.guides).toContain('cx');
+  });
+
+  it('snaps the top of the card just under the logo and date', () => {
+    const layout = chromeLayout(1080, 1920);
+    const line = headerBottom(1080, 1920);
+    expect(line).toBeGreaterThan(layout.date.y + layout.date.h);
+    expect(line).toBeGreaterThan(layout.brand.y + layout.brand.h);
+    const cardH = 220;
+    const near = (line + cardH / 2) / 1920 + 0.004;
+    const top = snapCaption(0.5, near, 640, cardH, 1080, 1920);
+    expect(top.guides).toContain('top');
+    expect(top.y * 1920 - cardH / 2).toBeCloseTo(line, 0);
   });
 });
 

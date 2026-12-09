@@ -45,8 +45,9 @@ function strokeFrame(context: CanvasRenderingContext2D, box: ChromeLayout['frame
   context.lineJoin = 'round';
   context.lineCap = 'round';
   if (shadow) {
-    context.shadowColor = 'rgba(0,0,0,0.45)';
-    context.shadowBlur = stroke * 2.2;
+    context.shadowColor = 'rgba(0,0,0,0.4)';
+    context.shadowBlur = Math.max(6, stroke * 1.6);
+    context.shadowOffsetY = 1;
   }
   context.stroke();
   context.shadowColor = 'transparent';
@@ -84,12 +85,17 @@ function paintNewsroom(
   height: number,
   layout: ChromeLayout,
   logo: CanvasImageSource | null,
-  drawIcons: boolean
+  drawIcons: boolean,
+  layer: 'base' | 'header'
 ): IconSlot[] {
   const settings = doc.video;
   if (!settings) return [];
   const letter = (settings.brandName.trim()[0] || 'C').toUpperCase();
-  if (settings.showFrame) strokeFrame(context, layout.frame, 'rgba(255,255,255,0.94)', true);
+  if (layer === 'header') {
+    if (settings.showFrame) strokeFrame(context, layout.frame, 'rgba(255,255,255,0.9)', true);
+  } else {
+    return paintFooter(context, doc, width, height, layout, logo, drawIcons, letter);
+  }
 
   if (settings.showBrand) {
     const size = layout.brand.h;
@@ -145,7 +151,7 @@ function paintNewsroom(
     }
   }
 
-  return paintFooter(context, doc, width, height, layout, logo, drawIcons, letter);
+  return [];
 }
 
 function paintMinimal(
@@ -155,12 +161,14 @@ function paintMinimal(
   height: number,
   layout: ChromeLayout,
   logo: CanvasImageSource | null,
-  drawIcons: boolean
+  drawIcons: boolean,
+  layer: 'base' | 'header'
 ): IconSlot[] {
   const settings = doc.video;
   if (!settings) return [];
   const letter = (settings.brandName.trim()[0] || 'C').toUpperCase();
-  if (settings.showFrame) strokeFrame(context, layout.frame, 'rgba(255,255,255,0.78)', false);
+  if (layer === 'base') return paintFooter(context, doc, width, height, layout, logo, drawIcons, letter);
+  if (settings.showFrame) strokeFrame(context, layout.frame, 'rgba(255,255,255,0.9)', true);
   if (settings.showBrand) {
     const { x, y, h } = layout.brand;
     const label = settings.brandName.trim() || 'Chameleon';
@@ -206,7 +214,7 @@ function paintMinimal(
       });
     }
   }
-  return paintFooter(context, doc, width, height, layout, logo, drawIcons, letter);
+  return [];
 }
 
 function paintFooter(
@@ -284,12 +292,12 @@ export function paintVideoChrome(
     context.fillStyle = shade;
     context.fillRect(0, layout.gradientTop, width, height - layout.gradientTop);
   }
-  icons = layout.style === 'minimal'
-    ? paintMinimal(context, doc, width, height, layout, logo, drawIcons)
-    : paintNewsroom(context, doc, width, height, layout, logo, drawIcons);
+  const paint = layout.style === 'minimal' ? paintMinimal : paintNewsroom;
+  icons = paint(context, doc, width, height, layout, logo, drawIcons, 'base');
   context.restore();
   const measurer = canvasMeasurer(context);
   const card = paintCaptionOnFrame(context, doc, measurer);
+  paint(context, doc, width, height, layout, logo, drawIcons, 'header');
   return { card, icons };
 }
 

@@ -6,7 +6,7 @@
   import type { EditorSession } from '#lib/editor/session.svelte.js';
   import { db } from '#lib/persist/db.js';
   import { drawFitted, paintVideoChrome, type IconSlot } from '#lib/video/chrome.js';
-  import { clampTrim, formatClock, MAX_EXPORT_SECONDS, snapCaption, videoOutputSize } from '#lib/video/settings.js';
+  import { clampTrim, formatClock, headerBottom, MAX_EXPORT_SECONDS, snapCaption, videoOutputSize } from '#lib/video/settings.js';
 
   let { session, children }: { session: EditorSession; children?: Snippet } = $props();
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -33,6 +33,9 @@
   const duration = $derived(video?.duration && Number.isFinite(video.duration) ? video.duration : session.doc.video?.sourceDuration || 0);
   const selection = $derived(clampTrim(session.doc.video?.trimStart ?? 0, session.doc.video?.trimEnd ?? 0, duration));
   const span = $derived(Math.max(0.1, selection.end - selection.start));
+  const topGuide = $derived(
+    (headerBottom(outputSize.width, outputSize.height, session.doc.video?.frame ?? 'newsroom') / outputSize.height) * 100
+  );
 
   function fit() {
     const target = canvas;
@@ -288,7 +291,8 @@
       cardRect.width,
       cardRect.height,
       outputSize.width,
-      outputSize.height
+      outputSize.height,
+      session.doc.video?.frame ?? 'newsroom'
     );
     guides = snapped.guides;
     session.setCaption(snapped.x, snapped.y);
@@ -428,7 +432,7 @@
           <span class="snap-line vertical" style:left={guides.includes('left') ? '4%' : guides.includes('right') ? '96%' : '50%'}></span>
         {/if}
         {#if guides.includes('cy') || guides.includes('top') || guides.includes('bottom')}
-          <span class="snap-line horizontal" style:top={guides.includes('top') ? '4%' : guides.includes('bottom') ? '96%' : '50%'}></span>
+          <span class="snap-line horizontal" style:top={guides.includes('top') ? `${topGuide}%` : guides.includes('bottom') ? '96%' : '50%'}></span>
         {/if}
         {#if cardRect.width > 0}
           <div
