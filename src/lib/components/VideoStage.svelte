@@ -5,6 +5,7 @@
   import SocialMark from '#lib/components/SocialMark.svelte';
   import type { EditorSession } from '#lib/editor/session.svelte.js';
   import { db } from '#lib/persist/db.js';
+  import { isStaleModuleError, reloadOnceForStaleModule } from '#lib/pwa/stale.js';
   import { drawFitted, paintVideoChrome, type IconSlot } from '#lib/video/chrome.js';
   import { clampTrim, formatClock, headerBottom, MAX_EXPORT_SECONDS, snapCaption, videoOutputSize } from '#lib/video/settings.js';
 
@@ -336,6 +337,10 @@
       URL.revokeObjectURL(url);
       session.exportState = result.note;
     } catch (error) {
+      if (isStaleModuleError(error)) {
+        session.exportState = reloadOnceForStaleModule(error) === 'reload' ? 'Updating the app…' : 'This page is out of date. Refresh it, then download again.';
+        return;
+      }
       session.exportState = error instanceof Error ? error.message : 'The video could not be created.';
     } finally {
       busy = false;

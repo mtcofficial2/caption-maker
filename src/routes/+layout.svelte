@@ -1,9 +1,11 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { updated } from '$app/state';
   import { onMount } from 'svelte';
   import { registerSW } from 'virtual:pwa-register';
   import { account } from '#lib/account/account.svelte.js';
   import Account from '#lib/components/Account.svelte';
+  import { reloadOnceForStaleModule } from '#lib/pwa/stale.js';
   import '../app.css';
 
   let { children } = $props();
@@ -13,6 +15,11 @@
   let promptEvent: (Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> }) | null = null;
 
   onMount(() => {
+    const onPreloadError = (event: Event) => {
+      event.preventDefault();
+      reloadOnceForStaleModule((event as Event & { payload?: unknown }).payload ?? event);
+    };
+    window.addEventListener('vite:preloadError', onPreloadError);
     void account.start();
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -30,12 +37,19 @@
       onNeedRefresh() {
         updateReady = true;
       },
-      onRegisteredSW() {
+      onRegisteredSW(_url, registration) {
         void dropLegacyCache();
+        if (!registration) return;
+        window.setInterval(() => {
+          void registration.update();
+        }, 60_000);
       }
     });
     applyUpdate = refresh as (reload?: boolean) => Promise<void>;
-    return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('vite:preloadError', onPreloadError);
+    };
   });
 
   async function dropLegacyCache() {
@@ -94,10 +108,16 @@
   </div>
 </header>
 
-{#if updateReady}
+{#if updateReady || updated.current}
   <div class="update-banner" role="status">
-    <p>A new version is ready.</p>
-    <button type="button" class="primary" onclick={() => applyUpdate?.(true)}>Update</button>
+    <p>Update ready, tap to refresh.</p>
+    <button
+      type="button"
+      class="primary"
+      onclick={() => {
+        if (applyUpdate) void applyUpdate(true);
+        else location.reload();
+      }}>Refresh</button>
   </div>
 {/if}
 

@@ -6,12 +6,13 @@ export default defineConfig({
   plugins: withPwa(
     {
       adapter: adapter(),
-      paths: { relative: true }
+      paths: { relative: true },
+      version: { pollInterval: 60_000 }
     },
     {
       filename: 'sw.js',
       registerType: 'prompt',
-      injectRegister: 'auto',
+      injectRegister: false,
       manifest: {
         id: './',
         name: 'Chameleon Caption Maker',

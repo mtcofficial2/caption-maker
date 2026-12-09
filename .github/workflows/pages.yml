@@ -28,6 +28,7 @@ jobs:
           if [ -z "$VITE_SUPABASE_URL" ]; then unset VITE_SUPABASE_URL; fi
           if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then unset VITE_SUPABASE_ANON_KEY; fi
           npm run build
+          node scripts/retain-immutable.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build
