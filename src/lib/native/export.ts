@@ -84,12 +84,11 @@ export async function exportVideoNative(job: ExportJob): Promise<ExportResult> {
       ...(job.sourcePath ? { sourcePath: job.sourcePath } : {})
     });
     job.onProgress(1);
-    const limit = size.limitedBySource ? ` The source is smaller than ${quality}p, so the export stays at the source size.` : '';
     return {
       blob: new Blob(),
       filename,
       format: 'mp4',
-      note: `MP4 at ${size.width}×${size.height}, encoded on the device with the hardware video encoder.${limit} ${saved.note}`,
+      note: `MP4 at ${size.width}×${size.height}, encoded on the device with the hardware video encoder. ${saved.note}`,
       delivered: 'device'
     };
   } finally {

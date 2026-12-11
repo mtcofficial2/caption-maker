@@ -60,10 +60,17 @@
     const source = video;
     if (!target || !source) return;
     const { width, height } = outputSize;
-    if (target.width !== width) target.width = width;
-    if (target.height !== height) target.height = height;
+    const displayed = target.getBoundingClientRect().width;
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 3));
+    const pixelW = Math.max(width, Math.round((displayed || 0) * dpr));
+    const pixelH = Math.max(height, Math.round(pixelW * (height / width)));
+    if (target.width !== pixelW) target.width = pixelW;
+    if (target.height !== pixelH) target.height = pixelH;
     const context = target.getContext('2d');
     if (!context) return;
+    context.setTransform(pixelW / width, 0, 0, pixelH / height, 0, 0);
+    context.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in context) context.imageSmoothingQuality = 'high';
     const background = session.doc.canvas.background;
     context.fillStyle = background.type === 'video' ? background.fallback : '#101216';
     context.fillRect(0, 0, width, height);
@@ -74,6 +81,7 @@
     const painted = paintVideoChrome(context, session.doc, width, height, elapsed, { logo, drawIcons: false });
     cardRect = painted.card;
     icons = painted.icons;
+    context.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   function loop() {

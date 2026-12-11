@@ -91,8 +91,8 @@ function sizeForWidth(aspect: string, width: number): { width: number; height: n
 }
 
 /**
- * Pixel size of an export. 1080p is the default and the ceiling. The frame is
- * shrunk when drawing the source at the requested size would enlarge it.
+ * Pixel size of an export. 1080p is the default and the ceiling.
+ * A 360p source is scaled up into this frame. The caption is drawn here, not at the source size.
  */
 export function exportFrameSize(options: {
   aspect: string;
@@ -103,22 +103,15 @@ export function exportFrameSize(options: {
 }): { width: number; height: number; limitedBySource: boolean } {
   const quality = options.quality === '720' ? '720' : DEFAULT_EXPORT_QUALITY;
   const aspect = (VIDEO_ASPECTS as readonly string[]).includes(options.aspect) ? options.aspect : '9/16';
-  const requested = videoOutputSize(aspect, quality);
-  const srcW = options.sourceWidth ?? 0;
-  const srcH = options.sourceHeight ?? 0;
-  if (srcW < 2 || srcH < 2) return { ...requested, limitedBySource: false };
-  const fit = options.fit === 'contain' ? 'contain' : 'cover';
-  const drawn = (size: { width: number; height: number }) =>
-    fit === 'cover' ? Math.max(size.width / srcW, size.height / srcH) : Math.min(size.width / srcW, size.height / srcH);
-  if (!(drawn(requested) > 1.002)) return { ...requested, limitedBySource: false };
-  let sized = sizeForWidth(aspect, requested.width / drawn(requested));
-  while (drawn(sized) > 1.002 && sized.width > 2) sized = sizeForWidth(aspect, sized.width - 2);
-  return { ...sized, limitedBySource: true };
+  return { ...videoOutputSize(aspect, quality), limitedBySource: false };
 }
 
+/** 10 Mbps at 1080×1920. Every 1080-wide frame stays at least 8 Mbps so caption text stays sharp. */
 export function exportBitrate(width: number, height: number): number {
   const ratio = (Math.max(2, width) * Math.max(2, height)) / (1080 * 1920);
-  return Math.max(800_000, Math.round(6_000_000 * ratio));
+  const scaled = Math.round(10_000_000 * ratio);
+  if (Math.min(width, height) >= 1000) return Math.max(8_000_000, Math.min(10_000_000, scaled));
+  return Math.max(6_000_000, scaled);
 }
 
 export function chromeLayout(width: number, height: number, frame: FrameStyle = 'newsroom'): ChromeLayout {

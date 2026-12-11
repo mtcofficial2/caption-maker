@@ -21,21 +21,38 @@ describe('videoOutputSize', () => {
 });
 
 describe('exportFrameSize', () => {
-  it('keeps 1080p when the source is larger and shrinks when the source is smaller', () => {
+  it('keeps a 360p source at full 1080p so the caption is not drawn small', () => {
+    expect(exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 360, sourceHeight: 640, fit: 'cover' })).toEqual({
+      width: 1080,
+      height: 1920,
+      limitedBySource: false
+    });
+    expect(exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 640, sourceHeight: 360, fit: 'contain' })).toEqual({
+      width: 1080,
+      height: 1920,
+      limitedBySource: false
+    });
+    expect(exportFrameSize({ aspect: '4/5', quality: '1080', sourceWidth: 360, sourceHeight: 640, fit: 'cover' })).toEqual({
+      width: 1080,
+      height: 1350,
+      limitedBySource: false
+    });
+    expect(exportFrameSize({ aspect: '1/1', quality: '1080', sourceWidth: 360, sourceHeight: 640, fit: 'cover' })).toEqual({
+      width: 1080,
+      height: 1080,
+      limitedBySource: false
+    });
     expect(exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 2160, sourceHeight: 3840, fit: 'cover' })).toEqual({
       width: 1080,
       height: 1920,
       limitedBySource: false
     });
-    const smaller = exportFrameSize({ aspect: '9/16', quality: '1080', sourceWidth: 720, sourceHeight: 1280, fit: 'cover' });
-    expect(smaller.limitedBySource).toBe(true);
-    expect(smaller.width).toBeLessThanOrEqual(720);
-    expect(smaller.height).toBeLessThanOrEqual(1280);
-    expect(Math.max(smaller.width / 720, smaller.height / 1280)).toBeLessThanOrEqual(1);
-    const optional = exportFrameSize({ aspect: '9/16', quality: '720', sourceWidth: 1920, sourceHeight: 1080, fit: 'contain' });
+    const optional = exportFrameSize({ aspect: '9/16', quality: '720', sourceWidth: 360, sourceHeight: 640, fit: 'contain' });
     expect(optional).toEqual({ width: 720, height: 1280, limitedBySource: false });
-    expect(exportBitrate(1080, 1920)).toBe(6_000_000);
-    expect(exportBitrate(720, 1280)).toBeLessThan(6_000_000);
+    expect(exportBitrate(1080, 1920)).toBe(10_000_000);
+    expect(exportBitrate(1080, 1350)).toBeGreaterThanOrEqual(8_000_000);
+    expect(exportBitrate(1080, 1080)).toBeGreaterThanOrEqual(8_000_000);
+    expect(exportBitrate(720, 1280)).toBeGreaterThanOrEqual(6_000_000);
     expect(defaultVideoSettings(new Date('2026-12-09T00:00:00Z')).exportQuality).toBe('1080');
   });
 });

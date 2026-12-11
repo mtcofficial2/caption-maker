@@ -175,7 +175,9 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         instruction.backgroundColor = barColor(background)
 
         let videoComposition = AVMutableVideoComposition()
+        // Full design frame, never the source track's naturalSize. A 360p clip is scaled into this.
         videoComposition.renderSize = CGSize(width: width, height: height)
+        videoComposition.renderScale = 1
         videoComposition.frameDuration = CMTime(value: 1, timescale: 30)
         videoComposition.sourceTrackIDForFrameTiming = compVideo.trackID
         videoComposition.instructions = [instruction]
@@ -207,6 +209,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         if FileManager.default.fileExists(atPath: output.path) {
             try FileManager.default.removeItem(at: output)
         }
+        // HighestQuality encodes the composition render size, not the source dimensions.
         guard let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
             throw ExportFailure("The hardware encoder could not be opened.")
         }

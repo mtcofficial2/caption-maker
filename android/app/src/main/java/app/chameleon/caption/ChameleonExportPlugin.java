@@ -307,7 +307,7 @@ public class ChameleonExportPlugin extends Plugin {
             String fit = call.getString("fit", "cover");
             float focusX = number(call.getFloat("focusX"), 0.5f).floatValue();
             float focusY = number(call.getFloat("focusY"), 0.5f).floatValue();
-            int bitrate = positive(call.getInt("bitrate"), 6_000_000);
+            int bitrate = positive(call.getInt("bitrate"), 10_000_000);
             String filename = call.getString("filename", "chameleon-video.mp4");
             int background = parseColor(call.getString("background"), 0xFF101216);
             Bitmap overlay = decodeOverlay(call.getString("overlay"));
@@ -329,6 +329,9 @@ public class ChameleonExportPlugin extends Plugin {
                 Crop crop = coverCrop(display[0], display[1], width, height, focusX, focusY);
                 if (crop != null) effects.add(crop);
             }
+            // Scale the source to the full frame first. The caption bitmap is the same
+            // size as that frame and is composited afterwards, so 360p footage cannot
+            // shrink the text.
             effects.add(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT));
             List<BitmapOverlay> overlays = new ArrayList<>();
             if (!"cover".equals(fit)) {

@@ -133,7 +133,7 @@ async function selectEncoder(width: number, height: number, bitrate: number): Pr
 }> {
   const profiles = webKit() ? (['4d', '64', '42'] as const) : (['64', '4d', '42'] as const);
   const accelerations = ['prefer-hardware', 'no-preference', 'prefer-software'] as const;
-  const modes = ['variable', 'constant'] as const;
+  const modes = ['constant', 'variable'] as const;
   for (const hardwareAcceleration of accelerations) {
     for (const profile of profiles) {
       for (const bitrateMode of modes) {
@@ -211,7 +211,6 @@ export function describeExport(info: EncodedVideo): string {
           : 'hardware encoder when the browser provides one.'
     }`,
     info.audio ? 'Includes the original audio.' : 'The soundtrack could not be encoded in this browser.',
-    info.limitedBySource ? `The source is smaller than ${info.quality}p, so the export stays at the source size.` : '',
     info.trimLimited ? 'Only the first 3 minutes were exported.' : ''
   ]
     .filter(Boolean)
