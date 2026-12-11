@@ -82,6 +82,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         let focusX = CGFloat(call.getDouble("focusX") ?? 0.5)
         let focusY = CGFloat(call.getDouble("focusY") ?? 0.5)
         let filename = call.getString("filename") ?? "chameleon-video.mp4"
+        let background = call.getString("background") ?? "#101216"
         guard let overlay = call.getString("overlay"),
               let bytes = Data(base64Encoded: overlay),
               let image = UIImage(data: bytes) else {
@@ -100,6 +101,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
                     fit: fit,
                     focusX: focusX,
                     focusY: focusY,
+                    background: background,
                     call: call
                 )
                 DispatchQueue.main.async {
@@ -122,6 +124,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         fit: String,
         focusX: CGFloat,
         focusY: CGFloat,
+        background: String,
         call: CAPPluginCall
     ) throws -> URL {
         let asset = AVURLAsset(url: source)
@@ -169,6 +172,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         let layerInstruction = AVMutableVideoCompositionLayerInstruction(assetTrack: compVideo)
         layerInstruction.setTransform(fitted, at: .zero)
         instruction.layerInstructions = [layerInstruction]
+        instruction.backgroundColor = barColor(background)
 
         let videoComposition = AVMutableVideoComposition()
         videoComposition.renderSize = CGSize(width: width, height: height)
@@ -178,6 +182,7 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
 
         let parent = CALayer()
         parent.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        parent.backgroundColor = barColor(background)
         parent.isGeometryFlipped = true
         let videoLayer = CALayer()
         videoLayer.frame = parent.bounds
@@ -248,6 +253,18 @@ public class ChameleonExportPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         presenter.present(controller, animated: true)
     }
+}
+
+private func barColor(_ hex: String) -> CGColor {
+    let fallback = UIColor(red: 16.0 / 255.0, green: 18.0 / 255.0, blue: 22.0 / 255.0, alpha: 1).cgColor
+    let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+    guard digits.count == 6, let value = Int(digits, radix: 16) else { return fallback }
+    return UIColor(
+        red: CGFloat((value >> 16) & 0xFF) / 255.0,
+        green: CGFloat((value >> 8) & 0xFF) / 255.0,
+        blue: CGFloat(value & 0xFF) / 255.0,
+        alpha: 1
+    ).cgColor
 }
 
 private struct ExportFailure: LocalizedError {

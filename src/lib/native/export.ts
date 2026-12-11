@@ -45,6 +45,7 @@ export async function exportVideoNative(job: ExportJob): Promise<ExportResult> {
     const probed = job.known ?? (await probeVideo(job.file));
     const background = job.doc.canvas.background;
     const fit = background.type === 'video' ? background.fit : 'cover';
+    const letterbox = background.type === 'video' && background.fallback ? background.fallback : '#101216';
     const focus = background.type === 'video' ? background.focus : { x: 0.5, y: 0.5 };
     const quality = job.doc.video?.exportQuality === '720' ? '720' : '1080';
     const size = exportFrameSize({
@@ -73,6 +74,7 @@ export async function exportVideoNative(job: ExportJob): Promise<ExportResult> {
       trimStart: trim.start,
       trimEnd: trim.end,
       fit,
+      background: letterbox,
       focusX: focus.x,
       focusY: focus.y,
       bitrate: exportBitrate(size.width, size.height),

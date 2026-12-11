@@ -10,6 +10,7 @@ export type ChameleonPlugin = {
     trimStart: number;
     trimEnd: number;
     fit: 'cover' | 'contain';
+    background?: string;
     focusX: number;
     focusY: number;
     bitrate: number;

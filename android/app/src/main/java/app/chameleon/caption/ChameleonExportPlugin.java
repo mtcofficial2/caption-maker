@@ -3,6 +3,10 @@ package app.chameleon.caption;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.net.Uri;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
@@ -123,9 +127,10 @@ public class ChameleonExportPlugin extends Plugin {
                 picked.put("size", dest.length());
                 picked.put("width", size[0]);
                 picked.put("height", size[1]);
-                call.resolve(picked);
+                mainHandler.post(() -> call.resolve(picked));
             } catch (Exception error) {
-                call.reject(error.getMessage() == null ? "The video could not be copied." : error.getMessage());
+                String message = error.getMessage() == null ? "The video could not be copied." : error.getMessage();
+                mainHandler.post(() -> call.reject(message));
             }
         }).start();
     }
@@ -177,10 +182,15 @@ public class ChameleonExportPlugin extends Plugin {
         pendingAuthUrl = data.toString();
         if (bridge == null || bridge.getWebView() == null || pendingAuthUrl == null) return;
         String url = pendingAuthUrl;
-        bridge.getWebView().post(() -> bridge.getWebView().evaluateJavascript(
-            "window.__chameleonOpenAuth && window.__chameleonOpenAuth(" + JSONObject.quote(url) + ")",
-            null
-        ));
+        bridge.getWebView().post(() -> {
+            if (bridge == null || bridge.getWebView() == null) return;
+            bridge.getWebView().evaluateJavascript(
+                "(function(){if(window.__chameleonOpenAuth){window.__chameleonOpenAuth(" + JSONObject.quote(url) + ");return 1}return 0})()",
+                value -> {
+                    if ("1".equals(value) || "\"1\"".equals(value)) pendingAuthUrl = null;
+                }
+            );
+        });
     }
 
     @PluginMethod
@@ -299,6 +309,7 @@ public class ChameleonExportPlugin extends Plugin {
             float focusY = number(call.getFloat("focusY"), 0.5f).floatValue();
             int bitrate = positive(call.getInt("bitrate"), 6_000_000);
             String filename = call.getString("filename", "chameleon-video.mp4");
+            int background = parseColor(call.getString("background"), 0xFF101216);
             Bitmap overlay = decodeOverlay(call.getString("overlay"));
             if (overlay == null) {
                 call.reject("The caption overlay could not be read.");
@@ -319,7 +330,12 @@ public class ChameleonExportPlugin extends Plugin {
                 if (crop != null) effects.add(crop);
             }
             effects.add(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT));
-            effects.add(new OverlayEffect(ImmutableList.of(new CaptionOverlay(overlay))));
+            List<BitmapOverlay> overlays = new ArrayList<>();
+            if (!"cover".equals(fit)) {
+                overlays.add(new SolidOverlay(letterbox(display[0], display[1], width, height, background)));
+            }
+            overlays.add(new CaptionOverlay(overlay));
+            effects.add(new OverlayEffect(ImmutableList.copyOf(overlays)));
             MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.fromFile(input));
             long startMs = Math.max(0, Math.round(trimStart * 1000));
             long endMs = Math.round(trimEnd * 1000);
@@ -470,6 +486,35 @@ public class ChameleonExportPlugin extends Plugin {
         return Math.max(0f, Math.min(1f, value));
     }
 
+    /** Editor video fallback. Transparent over the picture, so contain bars are not flat black. */
+    private static Bitmap letterbox(int srcW, int srcH, int outW, int outH, int color) {
+        Bitmap bitmap = Bitmap.createBitmap(Math.max(2, outW), Math.max(2, outH), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(color);
+        if (srcW > 1 && srcH > 1) {
+            float scale = Math.min(outW / (float) srcW, outH / (float) srcH);
+            float dw = srcW * scale;
+            float dh = srcH * scale;
+            float dx = (outW - dw) / 2f;
+            float dy = (outH - dh) / 2f;
+            Paint clear = new Paint();
+            clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+            canvas.drawRect(dx, dy, dx + dw, dy + dh, clear);
+        }
+        return bitmap;
+    }
+
+    private static int parseColor(String hex, int fallback) {
+        if (hex == null) return fallback;
+        String value = hex.startsWith("#") ? hex.substring(1) : hex;
+        if (value.length() != 6) return fallback;
+        try {
+            return (int) (0xFF000000L | Long.parseLong(value, 16));
+        } catch (NumberFormatException error) {
+            return fallback;
+        }
+    }
+
     private static int positive(Integer value, int fallback) {
         return value == null || value < 2 ? fallback : value;
     }
@@ -480,6 +525,19 @@ public class ChameleonExportPlugin extends Plugin {
 
     private static Float number(Float value, float fallback) {
         return value == null ? fallback : value;
+    }
+
+    private static final class SolidOverlay extends BitmapOverlay {
+        private final Bitmap bitmap;
+
+        private SolidOverlay(Bitmap bitmap) {
+            this.bitmap = bitmap;
+        }
+
+        @Override
+        public Bitmap getBitmap(long presentationTimeUs) {
+            return bitmap;
+        }
     }
 
     private static final class CaptionOverlay extends BitmapOverlay {
