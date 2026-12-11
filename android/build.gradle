@@ -24,6 +24,14 @@ allprojects {
     }
 }
 
+// Capacitor generates a Cordova plugin project that reads this list. With no
+// Cordova plugins the list is never created, and the Android build stops.
+subprojects { sub ->
+    if (!sub.ext.has('cdvPluginPostBuildExtras')) {
+        sub.ext.cdvPluginPostBuildExtras = []
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
