@@ -3,8 +3,8 @@ import { createDocument } from '#lib/catalog/starters.js';
 import { FONT_STACK } from '#lib/catalog/fonts.js';
 import { normalizeHex } from '#lib/document/color.js';
 import type { DesignDocument, Fit, FontToken, SocialId, TextBlock, VideoSettings } from '#lib/document/types.js';
-import { clampScale } from '#lib/editor/pinch.js';
-import { defaultVideoSettings } from '#lib/video/settings.js';
+import { clampCaptionScale, clampScale, clampTextScale } from '#lib/editor/pinch.js';
+import { defaultVideoSettings, localDateString } from '#lib/video/settings.js';
 import { db, storageMessage } from '#lib/persist/db.js';
 import { rememberProject } from '#lib/persist/preferences.js';
 import { putProject } from '#lib/persist/projects.js';
@@ -202,6 +202,30 @@ export class EditorSession {
     });
   }
 
+  setCaptionScale(value: number) {
+    const next = clampCaptionScale(value);
+    this.commit('captionScale', (draft) => {
+      draft.overlay.captionScale = next;
+    });
+  }
+
+  setTextScale(role: 'publisher' | 'headline' | 'footer', value: number) {
+    const next = clampTextScale(value);
+    const key = role === 'publisher' ? 'publisherScale' : role === 'headline' ? 'headlineScale' : 'footerScale';
+    this.commit(key, (draft) => {
+      draft.overlay[key] = next;
+    });
+  }
+
+  resetSizes() {
+    this.commit('resetSizes', (draft) => {
+      draft.overlay.captionScale = 1;
+      draft.overlay.publisherScale = 1;
+      draft.overlay.headlineScale = 1;
+      draft.overlay.footerScale = 1;
+    });
+  }
+
   setCenter(x: number, y: number) {
     const cx = Math.max(0, Math.min(1, x));
     const cy = Math.max(0, Math.min(1, y));
@@ -225,6 +249,20 @@ export class EditorSession {
   setFit(fit: Fit) {
     this.commit('fit', (draft) => {
       if (draft.canvas.background.type === 'image' || draft.canvas.background.type === 'video') draft.canvas.background.fit = fit;
+    });
+  }
+
+  setAutoDate(on: boolean) {
+    this.commit('autoDate', (draft) => {
+      const video = draft.video ?? defaultVideoSettings();
+      draft.video = { ...video, autoDate: on, date: on ? video.date : localDateString() };
+    });
+  }
+
+  setManualDate(value: string) {
+    this.commit('manualDate', (draft) => {
+      const video = draft.video ?? defaultVideoSettings();
+      draft.video = { ...video, autoDate: false, date: value };
     });
   }
 

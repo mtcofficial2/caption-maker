@@ -158,6 +158,24 @@
   </select>
 {/snippet}
 
+{#snippet percentSlider(id: string, label: string, scale: number, min: number, max: number, apply: (percent: number) => void)}
+  {@const percent = Math.round(scale * 100)}
+  <div class="label-row">
+    <label for={id}>{label}</label>
+    <span>{percent}%</span>
+  </div>
+  <input
+    {id}
+    type="range"
+    {min}
+    {max}
+    value={percent}
+    style:--fill={fill(percent, min, max)}
+    aria-valuetext="{percent} percent"
+    oninput={(event) => apply(Number(event.currentTarget.value))}
+  />
+{/snippet}
+
 {#snippet sizeSlider(id: string, label: string, value: number, min: number, max: number, role: 'masthead' | 'headline')}
   <div class="label-row">
     <label for={id}>{label}</label>
@@ -229,6 +247,21 @@
       {#each [['sans', 'Figtree'], ['newsreader', 'Newsreader'], ['oxygen', 'Oxygen']] as face (face[0])}
         <button type="button" class:on={familyOf('headline') === face[0]} onclick={() => session.setFamily('headline', face[0])}>{face[1]}</button>
       {/each}
+    </div>
+    <div class="field">
+      {@render percentSlider('captionSize', 'Caption size', session.doc.overlay.captionScale ?? 1, 45, 125, (percent) => session.setCaptionScale(percent / 100))}
+    </div>
+    <div class="field">
+      {@render percentSlider('publisherScale', 'Publisher size', session.doc.overlay.publisherScale ?? 1, 50, 130, (percent) => session.setTextScale('publisher', percent / 100))}
+    </div>
+    <div class="field">
+      {@render percentSlider('headlineScale', 'Headline size', session.doc.overlay.headlineScale ?? 1, 50, 130, (percent) => session.setTextScale('headline', percent / 100))}
+    </div>
+    <div class="field">
+      {@render percentSlider('footerScale', 'Footer size', session.doc.overlay.footerScale ?? 1, 50, 130, (percent) => session.setTextScale('footer', percent / 100))}
+    </div>
+    <div class="button-row">
+      <button type="button" class="ghost" onclick={() => session.resetSizes()}>Reset sizes</button>
     </div>
     <div class="field">
       {@render sizeSlider('publicationSize', 'Publication size', publicationSize, publicationRange.min, publicationRange.max, 'masthead')}
@@ -387,11 +420,17 @@
         <label for="brandName">Brand name</label>
         <input id="brandName" type="text" maxlength="40" value={video.brandName} oninput={(event) => session.setVideo('brandName', event.currentTarget.value)} />
       </div>
-      <label class="check"><input type="checkbox" checked={video.showDate} onchange={(event) => session.setVideo('showDate', event.currentTarget.checked)} /> Date</label>
-      <div class="field">
-        <label for="videoDate">Date</label>
-        <input id="videoDate" type="date" value={video.date} oninput={(event) => session.setVideo('date', event.currentTarget.value)} />
-      </div>
+      <label class="check"><input type="checkbox" checked={video.showDate} onchange={(event) => session.setVideo('showDate', event.currentTarget.checked)} /> Date badge</label>
+      <label class="check">
+        <input type="checkbox" checked={video.autoDate !== false} onchange={(event) => session.setAutoDate(event.currentTarget.checked)} />
+        Automatic date (today)
+      </label>
+      {#if video.autoDate === false}
+        <div class="field">
+          <label for="videoDate">Date</label>
+          <input id="videoDate" type="date" value={video.date} oninput={(event) => session.setManualDate(event.currentTarget.value)} />
+        </div>
+      {/if}
       <div class="field">
         <label for="dateStrip">Date strip</label>
         <input id="dateStrip" type="color" value={video.dateStrip} oninput={(event) => session.setVideo('dateStrip', event.currentTarget.value)} />

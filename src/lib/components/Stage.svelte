@@ -15,7 +15,7 @@
   let guides = $state<string[]>([]);
   const pointers = new Map<number, { x: number; y: number }>();
   let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
-  let pinch: { dist: number; width: number } | null = null;
+  let pinch: { dist: number; scale: number } | null = null;
 
   $effect(() => {
     if (!canvas) return;
@@ -98,7 +98,7 @@
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
-      pinch = { dist: Math.max(8, pointerDistance(a, b)), width: session.doc.overlay.widthPercent };
+      pinch = { dist: Math.max(8, pointerDistance(a, b)), scale: session.doc.overlay.captionScale ?? 1 };
       drag = null;
       return;
     }
@@ -112,9 +112,9 @@
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
-      const next = pinchScale(pinch.width, pinch.dist, pointerDistance(a, b));
-      liveScale = next;
-      session.setWidthPercent(next);
+      const next = pinchScale(pinch.scale, pinch.dist, pointerDistance(a, b));
+      liveScale = Math.round(next * 100);
+      session.setCaptionScale(next);
       return;
     }
     if (!drag || event.pointerId !== drag.id) return;

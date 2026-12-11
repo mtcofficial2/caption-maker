@@ -32,15 +32,26 @@ export type ChromeLayout = {
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-export function defaultVideoSettings(today = new Date()): VideoSettings {
+export function localDateString(today = new Date()): string {
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+/** Today's local date while automatic dating is on. A manual date is used only when it is off. */
+export function resolvedDate(settings: Pick<VideoSettings, 'autoDate' | 'date'>, today = new Date()): string {
+  if (settings.autoDate === false) return settings.date;
+  return localDateString(today);
+}
+
+export function defaultVideoSettings(today = new Date()): VideoSettings {
   return {
     frame: 'newsroom',
     showBrand: true,
     brandName: 'Chameleon',
     showDate: true,
-    date: `${today.getFullYear()}-${month}-${day}`,
+    autoDate: true,
+    date: localDateString(today),
     dateStrip: '#0750ad',
     dateInk: '#141820',
     showFrame: true,
@@ -266,6 +277,7 @@ export function readVideoSettings(value: unknown, today = new Date()): VideoSett
     showBrand: row.showBrand !== false,
     brandName: typeof row.brandName === 'string' && row.brandName.trim() ? row.brandName.slice(0, 40) : base.brandName,
     showDate: row.showDate !== false,
+    autoDate: row.autoDate === false ? false : true,
     date,
     dateStrip: hexColor(row.dateStrip, base.dateStrip),
     dateInk: hexColor(row.dateInk, base.dateInk),

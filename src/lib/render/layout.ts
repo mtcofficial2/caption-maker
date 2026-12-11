@@ -1,6 +1,7 @@
 import { fontStack } from '#lib/catalog/fonts.js';
 import { FOOTER_TYPE, HEADLINE_TYPE, PUBLICATION_TYPE } from '#lib/catalog/presets.js';
 import type { DesignDocument, TextBlock } from '#lib/document/types.js';
+import { CAPTION_SCALE_MAX, CAPTION_SCALE_MIN, TEXT_SCALE_MAX, TEXT_SCALE_MIN } from '#lib/editor/pinch.js';
 import { clamp, fitWrapped, wrapLines, type FittedText, type Measurer } from '#lib/render/measure.js';
 
 export type CardLayout = {
@@ -27,6 +28,36 @@ export function blockByRole(doc: DesignDocument, role: TextBlock['role']): TextB
 export function cardWidthOf(doc: DesignDocument): number {
   if (doc.kind === 'caption-card') return doc.canvas.width;
   return Math.max(80, Math.round((doc.canvas.width * doc.overlay.widthPercent) / 100));
+}
+
+function bounded(value: number | undefined, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  return Math.max(min, Math.min(max, value));
+}
+
+/** Scales every card measurement by the same factor so the rectangle does not change shape. */
+export function scaleCard(card: CardLayout, scale: number): CardLayout {
+  if (!(scale > 0) || scale === 1) return card;
+  const n = (value: number) => value * scale;
+  const mastH = n(card.mastH);
+  const headH = n(card.headH);
+  const footH = n(card.footH);
+  return {
+    ...card,
+    width: n(card.width),
+    inset: n(card.inset),
+    radius: n(card.radius),
+    mast: { ...card.mast, size: n(card.mast.size), tracking: n(card.mast.tracking), lineHeight: n(card.mast.lineHeight) },
+    foot: { ...card.foot, size: n(card.foot.size), tracking: n(card.foot.tracking), lineHeight: n(card.foot.lineHeight) },
+    headSize: n(card.headSize),
+    headTracking: n(card.headTracking),
+    headLine: n(card.headLine),
+    headPadTop: n(card.headPadTop),
+    mastH,
+    headH,
+    footH,
+    height: mastH + headH + footH
+  };
 }
 
 export function cardRoom(doc: DesignDocument): number | null {
@@ -101,12 +132,18 @@ export function measureCard(doc: DesignDocument, measurer: Measurer): CardLayout
   const mastBlock = blockByRole(doc, 'masthead');
   const headBlock = blockByRole(doc, 'headline');
   const footBlock = blockByRole(doc, 'footer');
-  const mastPref = typeof mastBlock?.font.size === 'number' ? mastBlock.font.size : clamp(Math.round(width * 0.06), 40, 68);
-  const headPref = typeof headBlock?.font.size === 'number' ? headBlock.font.size : 48;
-  const footPref = typeof footBlock?.font.size === 'number' ? footBlock.font.size : clamp(Math.round(width * 0.018), 15, 20);
-  const mastMin = Math.min(mastBlock?.font.min ?? 16, mastPref);
-  const headMin = Math.min(headBlock?.font.min ?? 20, headPref);
-  const footMin = Math.min(footBlock?.font.min ?? 14, footPref);
+  const publisher = bounded(doc.overlay.publisherScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX);
+  const headline = bounded(doc.overlay.headlineScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX);
+  const footer = bounded(doc.overlay.footerScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX);
+  const mastBase = typeof mastBlock?.font.size === 'number' ? mastBlock.font.size : clamp(Math.round(width * 0.06), 40, 68);
+  const headBase = typeof headBlock?.font.size === 'number' ? headBlock.font.size : 48;
+  const footBase = typeof footBlock?.font.size === 'number' ? footBlock.font.size : clamp(Math.round(width * 0.018), 15, 20);
+  const mastPref = mastBase * publisher;
+  const headPref = headBase * headline;
+  const footPref = footBase * footer;
+  const mastMin = Math.min(mastBlock?.font.min ?? 16, mastBase) * publisher;
+  const headMin = Math.min(headBlock?.font.min ?? 20, headBase) * headline;
+  const footMin = Math.min(footBlock?.font.min ?? 14, footBase) * footer;
   const at = (scale: number) =>
     composeCard(
       doc,
@@ -117,9 +154,10 @@ export function measureCard(doc: DesignDocument, measurer: Measurer): CardLayout
     );
   const open = at(1);
   const room = cardRoom(doc);
-  if (room === null || open.height <= room) return open;
+  const caption = bounded(doc.overlay.captionScale, CAPTION_SCALE_MIN, CAPTION_SCALE_MAX);
+  if (room === null || open.height <= room) return scaleCard(open, caption);
   const tight = at(0);
-  if (tight.height > room) return tight;
+  if (tight.height > room) return scaleCard(tight, caption);
   let lo = 0;
   let hi = 1;
   let fitted = tight;
@@ -133,7 +171,7 @@ export function measureCard(doc: DesignDocument, measurer: Measurer): CardLayout
       hi = mid;
     }
   }
-  return fitted;
+  return scaleCard(fitted, caption);
 }
 
 export function frameSize(doc: DesignDocument, card: CardLayout): { width: number; height: number } {

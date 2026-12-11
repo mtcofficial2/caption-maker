@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createVideo } from '#lib/catalog/starters.js';
 import { validateDesign } from '#lib/document/validate.js';
 import { SOCIAL_GLYPHS } from '#lib/video/icons.js';
-import { chromeLayout, clampTrim, defaultVideoSettings, exportBitrate, exportFrameSize, formatClock, formatDateChip, headerBottom, placeCaption, readVideoSettings, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
+import { chromeLayout, clampTrim, defaultVideoSettings, exportBitrate, exportFrameSize, formatClock, formatDateChip, headerBottom, placeCaption, readVideoSettings, resolvedDate, snapCaption, SOCIALS, videoOutputSize } from '#lib/video/settings.js';
 
 describe('videoOutputSize', () => {
   it('exports 1080-wide frames with even heights', () => {
@@ -142,5 +142,20 @@ describe('readVideoSettings', () => {
     expect(read.exportQuality).toBe('1080');
     expect(readVideoSettings({ exportQuality: '720' }, today).exportQuality).toBe('720');
     expect(readVideoSettings({ exportQuality: '2160' } as unknown as { exportQuality?: '1080' | '720' }, today).exportQuality).toBe('1080');
+  });
+
+  it('uses today when automatic date is on, even if a stale date is stored', () => {
+    const today = new Date(2026, 11, 11, 15, 0, 0);
+    const automatic = readVideoSettings({ date: '2020-01-02', autoDate: true }, today);
+    expect(automatic.autoDate).toBe(true);
+    expect(automatic.date).toBe('2020-01-02');
+    expect(resolvedDate(automatic, today)).toBe('2026-12-11');
+    const legacy = readVideoSettings({ date: '2020-01-02' }, today);
+    expect(legacy.autoDate).toBe(true);
+    expect(resolvedDate(legacy, today)).toBe('2026-12-11');
+    const custom = readVideoSettings({ date: '2024-03-04', autoDate: false }, today);
+    expect(resolvedDate(custom, today)).toBe('2024-03-04');
+    expect(defaultVideoSettings(today).autoDate).toBe(true);
+    expect(resolvedDate(defaultVideoSettings(today), today)).toBe('2026-12-11');
   });
 });

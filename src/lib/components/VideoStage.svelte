@@ -31,7 +31,7 @@
   let nativeApp = $state(false);
   let pointers = new Map<number, { x: number; y: number }>();
   let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
-  let pinch: { dist: number; width: number } | null = null;
+  let pinch: { dist: number; scale: number } | null = null;
 
   const outputSize = $derived(videoOutputSize(session.doc.canvas.aspectRatio ?? '9/16'));
   const duration = $derived(video?.duration && Number.isFinite(video.duration) ? video.duration : session.doc.video?.sourceDuration || 0);
@@ -338,7 +338,7 @@
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
-      pinch = { dist: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), width: session.doc.overlay.widthPercent };
+      pinch = { dist: Math.max(8, Math.hypot(a.x - b.x, a.y - b.y)), scale: session.doc.overlay.captionScale ?? 1 };
       drag = null;
       return;
     }
@@ -357,9 +357,9 @@
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
       const dist = Math.max(8, pointerDistance(a, b));
-      const next = pinchScale(pinch.width, pinch.dist, dist);
-      liveScale = next;
-      session.setWidthPercent(next);
+      const next = pinchScale(pinch.scale, pinch.dist, dist);
+      liveScale = Math.round(next * 100);
+      session.setCaptionScale(next);
       return;
     }
     if (!drag || event.pointerId !== drag.id || !canvas) return;

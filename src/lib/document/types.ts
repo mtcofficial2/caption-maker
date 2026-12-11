@@ -75,6 +75,8 @@ export type VideoSettings = {
   showBrand: boolean;
   brandName: string;
   showDate: boolean;
+  /** When true, the badge uses today's local date instead of `date`. */
+  autoDate: boolean;
   date: string;
   dateStrip: string;
   dateInk: string;
@@ -116,6 +118,14 @@ export type DesignDocument = {
     topPercent: number;
     centerX?: number;
     centerY?: number;
+    /** Uniform scale of the whole caption card. 1 is the designed size. */
+    captionScale?: number;
+    /** Publisher text only. Does not change the card width. */
+    publisherScale?: number;
+    /** Headline text only. Does not change the card width. */
+    headlineScale?: number;
+    /** Footer text only. Does not change the card width. */
+    footerScale?: number;
     radius: number;
     shadow: Shadow | null;
   };

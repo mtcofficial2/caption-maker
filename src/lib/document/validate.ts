@@ -1,6 +1,7 @@
 import { FONTS } from '#lib/catalog/fonts.js';
 import { normalizeHex } from '#lib/document/color.js';
 import type { Align, Background, BlockRole, DesignDocument, Fit, FontToken, Kind, TextBlock, VideoSettings } from '#lib/document/types.js';
+import { CAPTION_SCALE_MAX, CAPTION_SCALE_MIN, TEXT_SCALE_MAX, TEXT_SCALE_MIN } from '#lib/editor/pinch.js';
 import { readVideoSettings } from '#lib/video/settings.js';
 
 const KINDS = new Set<Kind>(['caption-card', 'photo-graphic', 'video']);
@@ -22,6 +23,12 @@ function numberIn(value: unknown, min: number, max: number): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   if (value < min || value > max) return null;
   return value;
+}
+
+function scaleIn(value: unknown, min: number, max: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  const next = Math.max(min, Math.min(max, value));
+  return Math.round(next * 1000) / 1000;
 }
 
 function parseBlock(value: unknown): TextBlock | null {
@@ -173,6 +180,18 @@ export function validateDesign(value: unknown): { ok: true; doc: DesignDocument 
         topPercent,
         ...(numberIn(overlay.centerX, 0, 1) !== null ? { centerX: numberIn(overlay.centerX, 0, 1) as number } : {}),
         ...(numberIn(overlay.centerY, 0, 1) !== null ? { centerY: numberIn(overlay.centerY, 0, 1) as number } : {}),
+        ...(scaleIn(overlay.captionScale, CAPTION_SCALE_MIN, CAPTION_SCALE_MAX) !== undefined
+          ? { captionScale: scaleIn(overlay.captionScale, CAPTION_SCALE_MIN, CAPTION_SCALE_MAX) }
+          : {}),
+        ...(scaleIn(overlay.publisherScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) !== undefined
+          ? { publisherScale: scaleIn(overlay.publisherScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) }
+          : {}),
+        ...(scaleIn(overlay.headlineScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) !== undefined
+          ? { headlineScale: scaleIn(overlay.headlineScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) }
+          : {}),
+        ...(scaleIn(overlay.footerScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) !== undefined
+          ? { footerScale: scaleIn(overlay.footerScale, TEXT_SCALE_MIN, TEXT_SCALE_MAX) }
+          : {}),
         radius,
         shadow
       },

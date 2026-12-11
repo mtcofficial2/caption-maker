@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { heightForAspect } from '#lib/catalog/presets.js';
 import { createCaptionCard, createPhotoGraphic, createVideo } from '#lib/catalog/starters.js';
-import { cardRoom, measureCard } from '#lib/render/layout.js';
+import { validateDesign } from '#lib/document/validate.js';
+import { cardRoom, measureCard, scaleCard } from '#lib/render/layout.js';
 import { balanceLines, fitWrapped, wrapLines, type Measurer } from '#lib/render/measure.js';
 
 const PUBLISHER = 'NKUSOMESA OKUKOLA EMITWALO ETANO DAILY NE SMART PHONE YO';
@@ -175,6 +176,89 @@ describe('measureCard', () => {
     expect(card.mast.size).toBe(60);
     expect(card.headSize).toBe(48);
     expect(card.headSize).toBeGreaterThan(card.foot.size);
+  });
+
+  it('pinches the whole card down and keeps the same rectangle', () => {
+    const doc = createCaptionCard();
+    const base = measureCard(doc, new FakeMeasurer());
+    doc.overlay.captionScale = 0.7;
+    const small = measureCard(doc, new FakeMeasurer());
+    expect(small.width).toBeCloseTo(base.width * 0.7, 5);
+    expect(small.height).toBeCloseTo(base.height * 0.7, 5);
+    expect(small.width / small.height).toBeCloseTo(base.width / base.height, 5);
+    expect(small.mast.size).toBeCloseTo(base.mast.size * 0.7, 5);
+    expect(small.headSize).toBeCloseTo(base.headSize * 0.7, 5);
+    expect(small.foot.size).toBeCloseTo(base.foot.size * 0.7, 5);
+    expect(small.radius).toBeCloseTo(base.radius * 0.7, 5);
+    expect(small.mast.lineHeight).toBeCloseTo(base.mast.lineHeight * 0.7, 5);
+    expect(small.mast.lines).toEqual(base.mast.lines);
+    expect(small.headLines).toEqual(base.headLines);
+  });
+
+  it('grows the whole card when the pinch opens', () => {
+    const doc = createCaptionCard();
+    const base = measureCard(doc, new FakeMeasurer());
+    const grown = scaleCard(base, 1.25);
+    expect(grown.width / grown.height).toBeCloseTo(base.width / base.height, 5);
+    expect(grown.width).toBeCloseTo(base.width * 1.25, 5);
+    expect(grown.headSize).toBeGreaterThan(base.headSize);
+  });
+
+  it('shrinks publisher, headline, and footer text independently of the card width', () => {
+    const doc = createCaptionCard();
+    const base = measureCard(doc, new FakeMeasurer());
+    doc.overlay.publisherScale = 0.5;
+    const publisher = measureCard(doc, new FakeMeasurer());
+    expect(publisher.width).toBe(base.width);
+    expect(publisher.mast.size).toBeCloseTo(base.mast.size * 0.5, 5);
+    expect(publisher.mast.lineHeight).toBeLessThan(base.mast.lineHeight);
+    expect(publisher.headSize).toBe(base.headSize);
+    expect(publisher.foot.size).toBe(base.foot.size);
+    expect(publisher.mast.lines.join(' ')).toBe(base.mast.lines.join(' '));
+
+    doc.overlay.publisherScale = 1;
+    doc.overlay.headlineScale = 1.3;
+    const headline = measureCard(doc, new FakeMeasurer());
+    expect(headline.width).toBe(base.width);
+    expect(headline.headSize).toBe(Math.round(base.headSize * 1.3));
+    expect(headline.headLine).toBeGreaterThan(base.headLine);
+    expect(headline.mast.size).toBe(base.mast.size);
+    expect(headline.headLines).toEqual(['']);
+    expect(headline.headH).toBeGreaterThan(0);
+
+    doc.overlay.headlineScale = 1;
+    doc.overlay.footerScale = 0.5;
+    const footer = measureCard(doc, new FakeMeasurer());
+    expect(footer.width).toBe(base.width);
+    expect(footer.foot.size).toBeCloseTo(base.foot.size * 0.5, 5);
+    expect(footer.foot.lineHeight).toBeLessThan(base.foot.lineHeight);
+    expect(footer.headSize).toBe(base.headSize);
+    expect(footer.mast.size).toBe(base.mast.size);
+  });
+
+  it('keeps the scales when a design is saved and opened again', () => {
+    const doc = createCaptionCard();
+    doc.overlay.captionScale = 0.7;
+    doc.overlay.publisherScale = 0.8;
+    doc.overlay.headlineScale = 1.1;
+    doc.overlay.footerScale = 2;
+    const parsed = validateDesign(JSON.parse(JSON.stringify(doc)));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.doc.overlay.captionScale).toBe(0.7);
+    expect(parsed.doc.overlay.publisherScale).toBe(0.8);
+    expect(parsed.doc.overlay.headlineScale).toBe(1.1);
+    expect(parsed.doc.overlay.footerScale).toBe(1.3);
+    const card = measureCard(parsed.doc, new FakeMeasurer());
+    const sections = structuredClone(parsed.doc);
+    sections.overlay.captionScale = 1;
+    const unscaled = measureCard(sections, new FakeMeasurer());
+    expect(card.width).toBeCloseTo(unscaled.width * 0.7, 5);
+    expect(card.height).toBeCloseTo(unscaled.height * 0.7, 5);
+    expect(card.width / card.height).toBeCloseTo(unscaled.width / unscaled.height, 5);
+    expect(card.mast.size).toBeCloseTo(unscaled.mast.size * 0.7, 5);
+    expect(unscaled.width).toBe(1000);
+    expect(unscaled.mast.size).toBeLessThan(measureCard(createCaptionCard(), new FakeMeasurer()).mast.size);
   });
 
   it('drops the footer band when the footer is hidden', () => {

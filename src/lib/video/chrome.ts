@@ -2,7 +2,7 @@ import type { DesignDocument, SocialId } from '#lib/document/types.js';
 import { canvasMeasurer } from '#lib/render/measure.js';
 import { paintCaptionOnFrame } from '#lib/render/paint.js';
 import { drawSocialBadge } from '#lib/video/icons.js';
-import { chromeLayout, formatDateChip, SOCIALS, type ChromeLayout } from '#lib/video/settings.js';
+import { chromeLayout, formatDateChip, resolvedDate, SOCIALS, type ChromeLayout } from '#lib/video/settings.js';
 
 const ACCENT = '#0750ad';
 
@@ -112,7 +112,7 @@ function paintNewsroom(
   }
 
   if (settings.showDate) {
-    const chip = formatDateChip(settings.date);
+    const chip = formatDateChip(resolvedDate(settings));
     if (chip) {
       const { x, y, w, h } = layout.date;
       const ring = Math.max(6, w * 0.07);
@@ -188,7 +188,7 @@ function paintMinimal(
     context.fillText(label.toUpperCase(), x + h * 0.95, y + h / 2);
   }
   if (settings.showDate) {
-    const chip = formatDateChip(settings.date);
+    const chip = formatDateChip(resolvedDate(settings));
     if (chip) {
       const { y, h } = layout.date;
       context.font = `700 ${Math.round(h * 0.36)}px Figtree, Oxygen, sans-serif`;
