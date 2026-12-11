@@ -7,6 +7,7 @@
   import { db } from '#lib/persist/db.js';
   import { isStaleModuleError, reloadOnceForStaleModule } from '#lib/pwa/stale.js';
   import { drawFitted, paintVideoChrome, type IconSlot } from '#lib/video/chrome.js';
+  import { pinchScale, pointerDistance, preventPinchZoom } from '#lib/editor/pinch.js';
   import { clampTrim, formatClock, headerBottom, MAX_EXPORT_SECONDS, snapCaption, videoOutputSize } from '#lib/video/settings.js';
 
   let { session, children }: { session: EditorSession; children?: Snippet } = $props();
@@ -26,6 +27,7 @@
   let cardRect = $state({ left: 0, top: 0, width: 0, height: 0 });
   let icons = $state<IconSlot[]>([]);
   let guides = $state<string[]>([]);
+  let liveScale = $state<number | null>(null);
   let nativeApp = $state(false);
   let pointers = new Map<number, { x: number; y: number }>();
   let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
@@ -354,8 +356,10 @@
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
-      const dist = Math.max(8, Math.hypot(a.x - b.x, a.y - b.y));
-      session.setWidthPercent(Math.max(60, Math.min(94, Math.round(pinch.width * (dist / pinch.dist)))));
+      const dist = Math.max(8, pointerDistance(a, b));
+      const next = pinchScale(pinch.width, pinch.dist, dist);
+      liveScale = next;
+      session.setWidthPercent(next);
       return;
     }
     if (!drag || event.pointerId !== drag.id || !canvas) return;
@@ -377,7 +381,10 @@
     pointers.delete(event.pointerId);
     if (pointers.size < 2) pinch = null;
     if (drag?.id === event.pointerId) drag = null;
-    if (pointers.size === 0) guides = [];
+    if (pointers.size === 0) {
+      guides = [];
+      liveScale = null;
+    }
   }
 
   export async function download() {
@@ -506,7 +513,17 @@
     ></video>
     <div class="video-screen" style:width={fitted}>
       <canvas bind:this={canvas} class="preview" aria-label="Video preview"></canvas>
-      <div class="video-overlay">
+      <div
+        class="video-overlay"
+        role="application"
+        aria-label="Move and pinch the caption"
+        use:preventPinchZoom
+        onpointerdown={onCaptionDown}
+        onpointermove={onCaptionMove}
+        onpointerup={onCaptionUp}
+        onpointercancel={onCaptionUp}
+      >
+        {#if liveScale !== null}<span class="scale-pill">{liveScale}%</span>{/if}
         {#each icons as icon (icon.id)}
           <span
             class="badge-slot"
@@ -533,10 +550,6 @@
             style:width="{cardRect.width / outputSize.width * 100}%"
             style:height="{cardRect.height / outputSize.height * 100}%"
             aria-label="Drag the caption"
-            onpointerdown={onCaptionDown}
-            onpointermove={onCaptionMove}
-            onpointerup={onCaptionUp}
-            onpointercancel={onCaptionUp}
           ></div>
         {/if}
       </div>

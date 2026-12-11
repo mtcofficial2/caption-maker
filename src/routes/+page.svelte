@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { asset, resolve } from '$app/paths';
+  import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { STARTERS, createDocument, projectFromTemplate } from '#lib/catalog/starters.js';
   import type { DesignDocument, UserTemplate } from '#lib/document/types.js';
@@ -72,55 +72,93 @@
   }
 
   const continueProject = $derived(projects.find((item) => item.id === lastId) ?? projects[0] ?? null);
+  let tab = $state<'home' | 'studio' | 'designs' | 'account'>('home');
+  const featured = $derived(STARTERS.filter((starter) => starter.kind === 'photo-graphic' || starter.kind === 'video'));
+
+  function ago(iso: string) {
+    const then = Date.parse(iso);
+    if (!Number.isFinite(then)) return '';
+    const minutes = Math.round((Date.now() - then) / 60000);
+    if (minutes < 60) return minutes <= 1 ? 'Just now' : `${minutes}m ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 36) return hours <= 1 ? '1h ago' : `${hours}h ago`;
+    const days = Math.round(hours / 24);
+    return days === 1 ? 'Yesterday' : `${days}d ago`;
+  }
+
+  function aspectOf(doc: DesignDocument) {
+    return doc.canvas.aspectRatio || (doc.kind === 'caption-card' ? 'Card' : '');
+  }
+
+  function openTab(next: typeof tab) {
+    if (next === 'studio') {
+      if (continueProject) void goto(`${resolve('/edit')}?id=${encodeURIComponent(continueProject.id)}`);
+      else tab = 'home';
+      return;
+    }
+    if (next === 'account') {
+      document.querySelector<HTMLButtonElement>('button.account')?.click();
+      return;
+    }
+    tab = next;
+  }
 </script>
 
-<main class="shell" id="main">
+<main class="shell home-screen" id="main">
   <header class="intro">
-    <p class="kicker">Studio</p>
-    <h2>Start a design</h2>
-    <p>Choose a format, write the words, and download a PNG or a video. Sign in to open the same designs on another device.</p>
+    <h2>Create a post</h2>
+    <p>Choose a format to start designing</p>
   </header>
 
   {#if problem}
     <p class="hint status-error" role="alert">{problem}</p>
   {/if}
 
-  <div class="choice-grid">
-    {#each STARTERS as starter (starter.id)}
-      <button type="button" class="choice" onclick={() => openProject(createDocument(starter.kind))}>
-        <span class="preview-mini" class:card={starter.kind === 'caption-card'} class:photo={starter.kind === 'photo-graphic'} class:video={starter.kind === 'video'} aria-hidden="true"></span>
-        <span class="choice-copy">
-          <strong>{starter.name}</strong>
-          <span>{starter.detail}</span>
-        </span>
-        <span class="choice-go">Create</span>
+  {#if tab === 'home'}
+  <div class="format-grid">
+    {#each featured as starter (starter.id)}
+      <button type="button" class="format-card" onclick={() => openProject(createDocument(starter.kind))}>
+        <span class="format-icon" aria-hidden="true">{starter.kind === 'video' ? '▶' : '▣'}</span>
+        {#if starter.kind === 'video'}<span class="new-badge">New</span>{/if}
+        <strong>{starter.kind === 'video' ? 'Video Post' : 'Photo Graphic'}</strong>
+        <span>{starter.kind === 'video' ? 'Newsroom frame, trim & export MP4' : 'Caption cards for any photo'}</span>
       </button>
     {/each}
   </div>
+  <p class="hint"><button type="button" class="texty" onclick={() => openProject(createDocument('caption-card'))}>Text card</button></p>
+  {/if}
 
-  {#if continueProject}
+  {#if tab === 'home' || tab === 'designs'}
+  {#if projects.length}
     <section class="stack" aria-labelledby="recent-label">
       <div class="section-head">
-        <h2 id="recent-label">Recent</h2>
+        <h2 id="recent-label">Recent Designs</h2>
+        {#if tab === 'home'}<button type="button" class="texty" onclick={() => (tab = 'designs')}>See all</button>{/if}
       </div>
-      <div class="list">
-        {#each projects.slice(0, 8) as project (project.id)}
-          <div class="row">
-            <a class="row-main" href="{resolve('/edit')}?id={encodeURIComponent(project.id)}">
-              <span class="thumb" class:card={project.kind === 'caption-card'} class:photo={project.kind === 'photo-graphic'} class:video={project.kind === 'video'} aria-hidden="true"></span>
-              <span class="item-copy">
-                <strong>{project.name}</strong>
-                <span>{project.kind === 'caption-card' ? 'Text card' : project.kind === 'video' ? 'Video' : 'Photo graphic'}</span>
+      <div class="recent-grid">
+        {#each (tab === 'home' ? projects.slice(0, 4) : projects.slice(0, 12)) as project (project.id)}
+          <div class="recent-card">
+            <a href="{resolve('/edit')}?id={encodeURIComponent(project.id)}">
+              <span class="recent-shot" class:card={project.kind === 'caption-card'} class:photo={project.kind === 'photo-graphic'} class:video={project.kind === 'video'}>
+                {#if aspectOf(project)}<span class="aspect-badge">{aspectOf(project)}</span>{/if}
               </span>
+              <span class="recent-copy">
+                <strong>{project.name}</strong>
+                <span>{ago(project.updatedAt)}</span>
+              </span>
+              <span class="resume">Resume</span>
             </a>
-            <button type="button" class="texty" aria-label={`Remove ${project.name}`} onclick={() => removeProject(project)}>Remove</button>
+            {#if tab === 'designs'}
+              <button type="button" class="texty" aria-label={`Remove ${project.name}`} onclick={() => removeProject(project)}>Remove</button>
+            {/if}
           </div>
         {/each}
       </div>
     </section>
   {/if}
+  {/if}
 
-  {#if ready || templates.length}
+  {#if tab === 'designs' && (ready || templates.length)}
   <section class="stack" aria-labelledby="template-label">
     <div class="section-head">
       <h2 id="template-label">Templates</h2>
@@ -143,10 +181,11 @@
   </section>
   {/if}
 
-  <nav class="archive hint" aria-label="Earlier versions">
-    Earlier versions
-    <a href={asset('legacy/chameleon_caption_only_maker.html')}>Text card</a>
-    <a href={asset('legacy/chameleon_news_caption_maker.html')}>Photo graphic</a>
+  <nav class="app-tabs" aria-label="Sections">
+    <button type="button" class:on={tab === 'home'} onclick={() => openTab('home')}>Home</button>
+    <button type="button" class:on={tab === 'studio'} onclick={() => openTab('studio')}>Studio</button>
+    <button type="button" class:on={tab === 'designs'} onclick={() => openTab('designs')}>Designs</button>
+    <button type="button" class:on={tab === 'account'} onclick={() => openTab('account')}>Account</button>
   </nav>
 </main>
 

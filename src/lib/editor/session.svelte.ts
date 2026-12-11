@@ -3,6 +3,7 @@ import { createDocument } from '#lib/catalog/starters.js';
 import { FONT_STACK } from '#lib/catalog/fonts.js';
 import { normalizeHex } from '#lib/document/color.js';
 import type { DesignDocument, Fit, FontToken, SocialId, TextBlock, VideoSettings } from '#lib/document/types.js';
+import { clampScale } from '#lib/editor/pinch.js';
 import { defaultVideoSettings } from '#lib/video/settings.js';
 import { db, storageMessage } from '#lib/persist/db.js';
 import { rememberProject } from '#lib/persist/preferences.js';
@@ -195,8 +196,23 @@ export class EditorSession {
   }
 
   setWidthPercent(value: number) {
+    const next = clampScale(value);
     this.commit('cardWidth', (draft) => {
-      draft.overlay.widthPercent = value;
+      draft.overlay.widthPercent = next;
+    });
+  }
+
+  setCenter(x: number, y: number) {
+    const cx = Math.max(0, Math.min(1, x));
+    const cy = Math.max(0, Math.min(1, y));
+    this.commit('center', (draft) => {
+      if (draft.kind === 'video') {
+        const video = draft.video ?? defaultVideoSettings();
+        draft.video = { ...video, captionX: cx, captionY: cy };
+        return;
+      }
+      draft.overlay.centerX = cx;
+      draft.overlay.centerY = cy;
     });
   }
 

@@ -168,7 +168,14 @@ export function validateDesign(value: unknown): { ok: true; doc: DesignDocument 
         aspectRatio,
         background
       },
-      overlay: { widthPercent, topPercent, radius, shadow },
+      overlay: {
+        widthPercent,
+        topPercent,
+        ...(numberIn(overlay.centerX, 0, 1) !== null ? { centerX: numberIn(overlay.centerX, 0, 1) as number } : {}),
+        ...(numberIn(overlay.centerY, 0, 1) !== null ? { centerY: numberIn(overlay.centerY, 0, 1) as number } : {}),
+        radius,
+        shadow
+      },
       export: { format: exp.format === 'mp4' ? 'mp4' : 'png', pixelRatio, filename },
       blocks: parsed,
       ...(video ? { video } : {})

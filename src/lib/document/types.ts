@@ -114,6 +114,8 @@ export type DesignDocument = {
   overlay: {
     widthPercent: number;
     topPercent: number;
+    centerX?: number;
+    centerY?: number;
     radius: number;
     shadow: Shadow | null;
   };

@@ -233,9 +233,12 @@
             </svg>
             Settings
           </button>
-          <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
-          <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
-          <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
+          <details class="more-file">
+            <summary>More</summary>
+            <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
+            <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
+            <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
+          </details>
           <label class="file-btn">
             Open design
             <input
@@ -250,7 +253,7 @@
           </label>
           <div class="download-slot">
             <button type="button" class="primary" id="download" onclick={() => stage?.download()}>
-              {session?.doc.kind === 'video' ? 'Download video' : 'Download PNG'}
+              {session?.doc.kind === 'video' ? 'Download Video' : 'Download PNG'}
             </button>
           </div>
         </div>
@@ -276,9 +279,9 @@
     onclick={onSettingsClick}
   >
     <header class="settings-head">
+      <span class="sheet-handle" aria-hidden="true"></span>
       <div>
-        <p class="kicker">Settings</p>
-        <h2 id="settings-title">{session.doc.kind === 'caption-card' ? 'Text card' : session.doc.kind === 'video' ? 'Video' : 'Photo graphic'}</h2>
+        <h2 id="settings-title">Settings</h2>
       </div>
       <button type="button" class="primary" onclick={closeSettings}>Done</button>
     </header>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import { updated } from '$app/state';
+  import { page, updated } from '$app/state';
   import { onMount } from 'svelte';
   import { registerSW } from 'virtual:pwa-register';
   import { account } from '#lib/account/account.svelte.js';
@@ -14,6 +14,7 @@
   let updateReady = $state(false);
   let applyUpdate: ((reload?: boolean) => Promise<void>) | null = null;
   let promptEvent: (Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> }) | null = null;
+  const editing = $derived(page.url.pathname.includes('/edit'));
 
   onMount(() => {
     installConsole();
@@ -76,12 +77,14 @@
 </svelte:head>
 
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
+<header class="site-header" class:editing>
+  {#if editing}
+    <a class="back" href={resolve('/')} aria-label="Back">←</a>
+  {/if}
   <a class="brand" href={resolve('/')}>
     <span class="mark" aria-hidden="true">C</span>
     <span>
-      <h1>Chameleon</h1>
-      <p>Caption studio</p>
+      <h1>Chameleon Caption Studio</h1>
     </span>
   </a>
   <div class="header-actions">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { ensureFonts } from '#lib/catalog/fonts.js';
+  import { pinchScale, pointerDistance, preventPinchZoom } from '#lib/editor/pinch.js';
   import { imageAssetId, type EditorSession } from '#lib/editor/session.svelte.js';
   import { canvasToPng, renderDesign } from '#lib/render/paint.js';
 
@@ -9,6 +10,12 @@
   let label = $state('Preparing preview…');
   let logicalWidth = $state(1000);
   let fitted = $state('100%');
+  let cardBox = $state({ left: 0, top: 0, width: 0, height: 0, frameW: 1, frameH: 1 });
+  let liveScale = $state<number | null>(null);
+  let guides = $state<string[]>([]);
+  const pointers = new Map<number, { x: number; y: number }>();
+  let drag: { id: number; ox: number; oy: number; cx: number; cy: number } | null = null;
+  let pinch: { dist: number; width: number } | null = null;
 
   $effect(() => {
     if (!canvas) return;
@@ -60,6 +67,14 @@
       const result = renderDesign(target, doc, image);
       if (cancel) return;
       label = result.label;
+      cardBox = {
+        left: result.cardLeft,
+        top: result.cardTop,
+        width: result.cardWidth,
+        height: result.cardHeight,
+        frameW: result.logicalWidth,
+        frameH: result.logicalHeight
+      };
       logicalWidth = result.logicalWidth;
       logical = result.logicalWidth;
       logicalH = result.logicalHeight;
@@ -75,6 +90,59 @@
       window.removeEventListener('resize', fit);
     };
   });
+
+  function onPhotoDown(event: PointerEvent) {
+    if (session.doc.kind !== 'photo-graphic') return;
+    const node = event.currentTarget as HTMLElement;
+    node.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { dist: Math.max(8, pointerDistance(a, b)), width: session.doc.overlay.widthPercent };
+      drag = null;
+      return;
+    }
+    const cx = session.doc.overlay.centerX ?? (cardBox.left + cardBox.width / 2) / Math.max(1, cardBox.frameW);
+    const cy = session.doc.overlay.centerY ?? (cardBox.top + cardBox.height / 2) / Math.max(1, cardBox.frameH);
+    drag = { id: event.pointerId, ox: event.clientX, oy: event.clientY, cx, cy };
+  }
+
+  function onPhotoMove(event: PointerEvent) {
+    if (!pointers.has(event.pointerId) || !canvas) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const next = pinchScale(pinch.width, pinch.dist, pointerDistance(a, b));
+      liveScale = next;
+      session.setWidthPercent(next);
+      return;
+    }
+    if (!drag || event.pointerId !== drag.id) return;
+    const rect = canvas.getBoundingClientRect();
+    let x = drag.cx + (event.clientX - drag.ox) / rect.width;
+    let y = drag.cy + (event.clientY - drag.oy) / rect.height;
+    const names: string[] = [];
+    if (Math.abs(x - 0.5) < 0.03) {
+      x = 0.5;
+      names.push('cx');
+    }
+    if (Math.abs(y - 0.5) < 0.03) {
+      y = 0.5;
+      names.push('cy');
+    }
+    guides = names;
+    session.setCenter(x, y);
+  }
+
+  function onPhotoUp(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (drag?.id === event.pointerId) drag = null;
+    if (pointers.size === 0) {
+      guides = [];
+      liveScale = null;
+    }
+  }
 
   export async function download() {
     if (!canvas) return;
@@ -105,16 +173,34 @@
     <p class="meta">{label}</p>
   </div>
   <div class="checker" class:transparent={session.doc.kind === 'caption-card'} class:frame={session.doc.kind === 'photo-graphic'}>
+    <div class="video-screen" style:width={session.doc.kind === 'photo-graphic' ? fitted : '100%'}>
     <canvas
       bind:this={canvas}
       class="preview"
-      style:width={fitted}
+      style:width={session.doc.kind === 'photo-graphic' ? '100%' : fitted}
       style:max-width="100%"
       style:min-width="0"
       style:height="auto"
       style:--logical-w="{logicalWidth}px"
       aria-label="Design preview"
     ></canvas>
+    {#if session.doc.kind === 'photo-graphic'}
+      <div
+        class="video-overlay"
+        role="application"
+        aria-label="Move and pinch the caption"
+        use:preventPinchZoom
+        onpointerdown={onPhotoDown}
+        onpointermove={onPhotoMove}
+        onpointerup={onPhotoUp}
+        onpointercancel={onPhotoUp}
+      >
+        {#if liveScale !== null}<span class="scale-pill">{liveScale}%</span>{/if}
+        {#if guides.includes('cx')}<span class="snap-line vertical" style:left="50%"></span>{/if}
+        {#if guides.includes('cy')}<span class="snap-line horizontal" style:top="50%"></span>{/if}
+      </div>
+    {/if}
+    </div>
   </div>
   <p class="preview-note">
     {#if session.doc.kind === 'caption-card'}

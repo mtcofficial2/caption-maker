@@ -9,6 +9,10 @@ export type PaintResult = {
   fileWidth: number;
   fileHeight: number;
   label: string;
+  cardLeft: number;
+  cardTop: number;
+  cardWidth: number;
+  cardHeight: number;
 };
 
 function roundRectPath(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -133,7 +137,7 @@ function paintTagline(context: CanvasRenderingContext2D, block: TextBlock, frame
 export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, image: CanvasImageSource | null): PaintResult {
   const context = canvas.getContext('2d');
   if (!context) {
-    return { logicalWidth: 0, logicalHeight: 0, fileWidth: 0, fileHeight: 0, label: 'Preview unavailable' };
+    return { logicalWidth: 0, logicalHeight: 0, fileWidth: 0, fileHeight: 0, label: 'Preview unavailable', cardLeft: 0, cardTop: 0, cardWidth: 0, cardHeight: 0 };
   }
   const measurer = canvasMeasurer(context);
   const card = measureCard(doc, measurer);
@@ -143,8 +147,12 @@ export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, ima
   canvas.height = Math.max(1, Math.round(frame.height * ratio));
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
+  let cardLeft = 0;
+  let cardTop = 0;
   if (doc.kind === 'caption-card') {
     paintCard(context, doc, card, measurer);
+    cardLeft = 0;
+    cardTop = 0;
   } else {
     context.clearRect(0, 0, frame.width, frame.height);
     const background = doc.canvas.background;
@@ -167,8 +175,12 @@ export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, ima
       context.fillStyle = shade;
       context.fillRect(0, 0, frame.width, frame.height);
     }
-    const left = (frame.width - card.width) / 2;
-    const top = (frame.height * doc.overlay.topPercent) / 100;
+    const placedLeft = typeof doc.overlay.centerX === 'number' ? doc.overlay.centerX * frame.width - card.width / 2 : (frame.width - card.width) / 2;
+    const placedTop = typeof doc.overlay.centerY === 'number' ? doc.overlay.centerY * frame.height - card.height / 2 : (frame.height * doc.overlay.topPercent) / 100;
+    const left = Math.max(0, Math.min(placedLeft, Math.max(0, frame.width - card.width)));
+    const top = Math.max(0, Math.min(placedTop, Math.max(0, frame.height - card.height)));
+    cardLeft = left;
+    cardTop = top;
     context.save();
     context.translate(left, top);
     if (doc.overlay.shadow) {
@@ -196,7 +208,11 @@ export function renderDesign(canvas: HTMLCanvasElement, doc: DesignDocument, ima
     logicalHeight: frame.height,
     fileWidth: canvas.width,
     fileHeight: canvas.height,
-    label
+    label,
+    cardLeft,
+    cardTop,
+    cardWidth: card.width,
+    cardHeight: card.height
   };
 }
 

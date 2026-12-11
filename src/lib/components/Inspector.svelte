@@ -224,7 +224,12 @@
   </details>
 
   <details class="section">
-    <summary>Type</summary>
+    <summary>Typography</summary>
+    <div class="font-pills" role="group" aria-label="Headline font">
+      {#each [['sans', 'Figtree'], ['newsreader', 'Newsreader'], ['oxygen', 'Oxygen']] as face (face[0])}
+        <button type="button" class:on={familyOf('headline') === face[0]} onclick={() => session.setFamily('headline', face[0])}>{face[1]}</button>
+      {/each}
+    </div>
     <div class="field">
       {@render sizeSlider('publicationSize', 'Publication size', publicationSize, publicationRange.min, publicationRange.max, 'masthead')}
     </div>
@@ -336,7 +341,7 @@
           <label for="widthPercent">Caption width</label>
           <span>{session.doc.overlay.widthPercent}%</span>
         </div>
-        <input id="widthPercent" type="range" min="60" max="94" value={session.doc.overlay.widthPercent} style:--fill={fill(session.doc.overlay.widthPercent, 60, 94)} aria-valuetext="{session.doc.overlay.widthPercent} percent" oninput={(event) => session.setWidthPercent(Number(event.currentTarget.value))} />
+        <input id="widthPercent" type="range" min="40" max="100" value={session.doc.overlay.widthPercent} style:--fill={fill(session.doc.overlay.widthPercent, 40, 100)} aria-valuetext="{session.doc.overlay.widthPercent} percent" oninput={(event) => session.setWidthPercent(Number(event.currentTarget.value))} />
       </div>
       <div class="field">
         <div class="label-row">
@@ -357,7 +362,7 @@
 
   {#if session.doc.kind === 'video' && video}
     <details class="section" open>
-      <summary>Video</summary>
+      <summary>Video Frame & Socials</summary>
       <div class="field">
         <label for="exportQuality">Export quality</label>
         <select
