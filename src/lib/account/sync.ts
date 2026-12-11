@@ -226,7 +226,8 @@ async function syncPreferences(supabase: SupabaseClient, userId: string): Promis
 
 async function syncAssets(supabase: SupabaseClient, userId: string) {
   const projects = await db.projects.toArray();
-  const ids = assetIds(projects);
+  const templates = await db.templates.toArray();
+  const ids = assetIds([...projects, ...templates.map((item) => item.document)]);
   const listed = await supabase.from('assets').select('id, content_type, created_at');
   fail(listed.error);
   const remote = new Map(((listed.data ?? []) as { id: string; content_type: string; created_at: string }[]).map((row) => [row.id, row]));
@@ -255,13 +256,15 @@ async function syncAssets(supabase: SupabaseClient, userId: string) {
 
 async function assetReferenced(id: string): Promise<boolean> {
   const projects = await db.projects.toArray();
-  return projects.some((doc) => doc.canvas.background.type === 'image' && doc.canvas.background.assetId === id);
+  const templates = await db.templates.toArray();
+  return assetIds([...projects, ...templates.map((item) => item.document)]).includes(id);
 }
 
 function assetIds(docs: DesignDocument[]): string[] {
   const ids = new Set<string>();
   for (const doc of docs) {
     if (doc.canvas.background.type === 'image' && doc.canvas.background.assetId) ids.add(doc.canvas.background.assetId);
+    if (doc.video?.logoAssetId) ids.add(doc.video.logoAssetId);
   }
   return [...ids];
 }

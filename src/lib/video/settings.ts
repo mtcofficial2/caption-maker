@@ -64,7 +64,8 @@ export function defaultVideoSettings(today = new Date()): VideoSettings {
     trimStart: 0,
     trimEnd: 0,
     sourceDuration: 0,
-    exportQuality: DEFAULT_EXPORT_QUALITY
+    exportQuality: DEFAULT_EXPORT_QUALITY,
+    logoAssetId: null
   };
 }
 
@@ -284,6 +285,7 @@ export function readVideoSettings(value: unknown, today = new Date()): VideoSett
     trimStart: typeof row.trimStart === 'number' && row.trimStart >= 0 ? row.trimStart : 0,
     trimEnd: typeof row.trimEnd === 'number' && row.trimEnd >= 0 ? row.trimEnd : 0,
     sourceDuration: typeof row.sourceDuration === 'number' && row.sourceDuration >= 0 ? row.sourceDuration : 0,
-    exportQuality: row.exportQuality === '720' ? '720' : '1080'
+    exportQuality: row.exportQuality === '720' ? '720' : '1080',
+    logoAssetId: typeof row.logoAssetId === 'string' && row.logoAssetId.trim() ? row.logoAssetId.slice(0, 80) : null
   };
 }

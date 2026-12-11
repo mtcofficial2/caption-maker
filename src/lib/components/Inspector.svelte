@@ -15,12 +15,16 @@
     session,
     templates,
     onchange,
-    ask
+    ask,
+    onsavevideo,
+    onapplied
   }: {
     session: EditorSession;
     templates: UserTemplate[];
     onchange: () => void | Promise<void>;
     ask: (message: string, label?: string) => Promise<boolean>;
+    onsavevideo?: () => void;
+    onapplied?: (template: UserTemplate) => void;
   } = $props();
 
   const kindTemplates = $derived(templates.filter((item) => item.kind === session.doc.kind));
@@ -134,6 +138,13 @@
   }
 
   function apply(source: DesignDocument, templateId: string, name: string) {
+    if (session.doc.kind === 'video' && source.kind === 'video') {
+      session.applyVideoTemplate(source, templateId);
+      const template = templates.find((item) => item.id === templateId);
+      session.notice = `“${name}” applied. Your video and trim are unchanged.`;
+      if (template) onapplied?.(template);
+      return;
+    }
     session.applyDocument(source, templateId);
     session.notice = `“${name}” is selected. The headline is empty.`;
   }
@@ -312,7 +323,11 @@
       <label for="templateName">Template name</label>
       <input id="templateName" type="text" maxlength="40" bind:value={templateName} placeholder="Template name" />
       <div class="button-row">
-        <button type="button" class="ghost" onclick={() => saveTemplate(templateName)}>Save template</button>
+        {#if session.doc.kind === 'video' && onsavevideo}
+          <button type="button" class="ghost" onclick={() => onsavevideo?.()}>Save as template</button>
+        {:else}
+          <button type="button" class="ghost" onclick={() => saveTemplate(templateName)}>Save template</button>
+        {/if}
         <button type="button" class="ghost" disabled={!selectedUser} onclick={() => rename(templateName)}>Rename</button>
         <button type="button" class="ghost" disabled={!selectedUser} onclick={() => duplicate()}>Duplicate</button>
       </div>

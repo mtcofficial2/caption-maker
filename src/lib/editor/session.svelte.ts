@@ -5,6 +5,7 @@ import { normalizeHex } from '#lib/document/color.js';
 import type { DesignDocument, Fit, FontToken, SocialId, TextBlock, VideoSettings } from '#lib/document/types.js';
 import { clampCaptionScale, clampScale, clampTextScale } from '#lib/editor/pinch.js';
 import { defaultVideoSettings, localDateString } from '#lib/video/settings.js';
+import { applyVideoLook } from '#lib/video/template.js';
 import { db, storageMessage } from '#lib/persist/db.js';
 import { rememberProject } from '#lib/persist/preferences.js';
 import { putProject } from '#lib/persist/projects.js';
@@ -294,6 +295,14 @@ export class EditorSession {
   setAsset(id: string | null) {
     this.commit('photo', (draft) => {
       if (draft.canvas.background.type === 'image') draft.canvas.background.assetId = id;
+    });
+  }
+
+  applyVideoTemplate(source: DesignDocument, templateId: string) {
+    this.commit('video-template', (draft) => {
+      const next = applyVideoLook(draft, source);
+      Object.assign(draft, next);
+      draft.templateId = templateId;
     });
   }
 

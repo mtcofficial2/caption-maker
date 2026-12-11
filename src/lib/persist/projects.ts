@@ -2,6 +2,7 @@ import { nudge } from '#lib/account/nudge.js';
 import { createId, nowIso } from '#lib/document/id.js';
 import type { AssetRecord, DesignDocument, UserTemplate } from '#lib/document/types.js';
 import { db } from '#lib/persist/db.js';
+import { upsertVideoTemplate, withRenamedTemplate } from '#lib/video/template.js';
 
 export async function listProjects(): Promise<DesignDocument[]> {
   const rows = await db.projects.toArray();
@@ -65,13 +66,18 @@ export async function saveTemplateFrom(doc: DesignDocument, name: string): Promi
   return template;
 }
 
+export async function saveVideoTemplate(doc: DesignDocument, name: string): Promise<UserTemplate> {
+  const existing = await db.templates.toArray();
+  const template = upsertVideoTemplate(existing, doc, name, nowIso(), createId('tpl'));
+  await db.templates.put(template);
+  nudge();
+  return template;
+}
+
 export async function renameTemplate(id: string, name: string): Promise<void> {
   const template = await db.templates.get(id);
   if (!template) return;
-  template.name = name.trim().slice(0, 40) || template.name;
-  template.document.name = template.name;
-  template.updatedAt = nowIso();
-  await db.templates.put(template);
+  await db.templates.put(withRenamedTemplate(template, name, nowIso()));
   nudge();
 }
 

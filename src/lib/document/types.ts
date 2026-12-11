@@ -92,6 +92,8 @@ export type VideoSettings = {
   sourceDuration: number;
   /** 1080 is the default and the maximum. 720 is the smaller optional export. */
   exportQuality: '1080' | '720';
+  /** Logo image stored with the design, separate from the video file. */
+  logoAssetId?: string | null;
 };
 
 export type Shadow = { color: string; blur: number; offsetY: number };

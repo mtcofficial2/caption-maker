@@ -3,13 +3,14 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { STARTERS, createDocument, projectFromTemplate } from '#lib/catalog/starters.js';
+import { projectFromVideoTemplate, templateSummary } from '#lib/video/template.js';
   import type { DesignDocument, UserTemplate } from '#lib/document/types.js';
   import Confirm from '#lib/components/Confirm.svelte';
   import { storageMessage } from '#lib/persist/db.js';
   import { importLegacyTemplates } from '#lib/persist/legacy.js';
   import { hydratePreferences, loadPreferences, rememberProject } from '#lib/persist/preferences.js';
   import { account } from '#lib/account/account.svelte.js';
-  import { deleteProject, listProjects, listTemplates, putProject } from '#lib/persist/projects.js';
+  import { deleteProject, deleteTemplate, listProjects, listTemplates, putProject, renameTemplate } from '#lib/persist/projects.js';
 
   let projects = $state<DesignDocument[]>([]);
   let templates = $state<UserTemplate[]>([]);
@@ -17,6 +18,10 @@
   let ready = $state(false);
   let confirmBox = $state<Confirm | null>(null);
   let lastId = $state<string | null>(null);
+  let renameTarget = $state<UserTemplate | null>(null);
+  let renameValue = $state('');
+  let renameDialog = $state<HTMLDialogElement | null>(null);
+  const videoTemplates = $derived(templates.filter((item) => item.kind === 'video'));
 
   onMount(async () => {
     await hydratePreferences();
@@ -54,6 +59,42 @@
       await putProject(doc);
       rememberProject(doc.id);
       await goto(`${resolve('/edit')}?id=${encodeURIComponent(doc.id)}`);
+    } catch (error) {
+      problem = storageMessage(error);
+    }
+  }
+
+  async function useVideoTemplate(template: UserTemplate) {
+    try {
+      await openProject(projectFromVideoTemplate($state.snapshot(template)));
+    } catch (error) {
+      problem = storageMessage(error);
+    }
+  }
+
+  function startRename(template: UserTemplate) {
+    renameTarget = template;
+    renameValue = template.name;
+    renameDialog?.showModal();
+  }
+
+  async function confirmRename() {
+    if (!renameTarget) return;
+    try {
+      await renameTemplate(renameTarget.id, renameValue);
+      templates = await listTemplates();
+      renameDialog?.close();
+    } catch (error) {
+      problem = storageMessage(error);
+    }
+  }
+
+  async function removeTemplate(template: UserTemplate) {
+    const ok = await confirmBox?.ask(`Remove the template “${template.name}”?`, 'Remove');
+    if (!ok) return;
+    try {
+      await deleteTemplate(template.id);
+      templates = templates.filter((item) => item.id !== template.id);
     } catch (error) {
       problem = storageMessage(error);
     }
@@ -158,6 +199,29 @@
   {/if}
   {/if}
 
+  {#if (tab === 'home' || tab === 'designs') && videoTemplates.length}
+  <section class="stack" aria-labelledby="my-templates-label">
+    <div class="section-head">
+      <h2 id="my-templates-label">My Templates</h2>
+    </div>
+    <div class="list">
+      {#each videoTemplates as template (template.id)}
+        <article class="template-card">
+          <div class="item-copy">
+            <strong>{template.name}</strong>
+            <span>{templateSummary(template)}</span>
+          </div>
+          <div class="button-row">
+            <button type="button" class="primary" onclick={() => useVideoTemplate(template)}>Use on Video</button>
+            <button type="button" class="ghost" onclick={() => startRename(template)}>Rename</button>
+            <button type="button" class="ghost" onclick={() => removeTemplate(template)}>Delete</button>
+          </div>
+        </article>
+      {/each}
+    </div>
+  </section>
+  {/if}
+
   {#if tab === 'designs' && (ready || templates.length)}
   <section class="stack" aria-labelledby="template-label">
     <div class="section-head">
@@ -190,3 +254,23 @@
 </main>
 
 <Confirm bind:this={confirmBox} />
+
+<dialog bind:this={renameDialog} aria-labelledby="rename-template-title">
+  <form
+    method="dialog"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void confirmRename();
+    }}
+  >
+    <h2 id="rename-template-title">Rename template</h2>
+    <div class="field">
+      <label for="renameTemplate">Name</label>
+      <input id="renameTemplate" type="text" maxlength="40" bind:value={renameValue} required />
+    </div>
+    <div class="button-row">
+      <button type="button" class="ghost" onclick={() => renameDialog?.close()}>Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>

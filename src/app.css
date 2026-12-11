@@ -875,6 +875,31 @@ button.texty:disabled, button.texty:disabled:hover {
 .file-btn { display: inline-flex; align-items: center; justify-content: center; }
 button.file-btn { color: inherit; font-family: inherit; }
 .export-note:empty { display: none; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 40;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.template-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.template-card .button-row { flex-wrap: wrap; }
+.template-card .primary { min-height: 40px; }
 .export-note { margin: 10px 0 0; }
 .video-source {
   position: absolute;

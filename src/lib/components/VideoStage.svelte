@@ -215,7 +215,7 @@
       const { pickDeviceVideo, deviceVideoUrl, transcodeDeviceVideo } = await import('#lib/native/export.js');
       const picked = await pickDeviceVideo();
       if (!picked.path) return;
-      const previous = await db.clips.get(session.doc.id);
+      const previousLogo = await logoBlob();
       let path = picked.path;
       let opened = await playUrl(deviceVideoUrl(path));
       if (!opened) {
@@ -224,12 +224,27 @@
         opened = await playUrl(deviceVideoUrl(path));
       }
       if (!opened) return;
-      await rememberClip(path, previous?.logo);
-      rememberLogo(previous?.logo);
+      await rememberClip(path, previousLogo);
+      rememberLogo(previousLogo);
       session.exportState = 'Video stays on this device.';
     } catch (error) {
       console.error(error);
     }
+  }
+
+  async function logoBlob(): Promise<Blob | undefined> {
+    const clip = await db.clips.get(session.doc.id);
+    if (clip?.logo) return clip.logo;
+    const id = session.doc.video?.logoAssetId;
+    if (!id) return undefined;
+    return (await db.assets.get(id))?.blob;
+  }
+
+  export async function setLogo(blob: Blob | null) {
+    rememberLogo(blob ?? undefined);
+    const clip = await db.clips.get(session.doc.id);
+    if (!clip) return;
+    await db.clips.put({ ...clip, logo: blob ?? undefined });
   }
 
   async function upload(file: File | null) {
@@ -242,15 +257,15 @@
       }
       const { ensurePlayable } = await import('#lib/video/playable.js');
       const playable = await ensurePlayable(file);
-      const previous = await db.clips.get(session.doc.id);
+      const previousLogo = await logoBlob();
       await db.clips.put({
         projectId: session.doc.id,
         blob: playable,
         type: playable.type || file.type || 'video/mp4',
         duration: 0,
-        logo: previous?.logo
+        logo: previousLogo
       });
-      rememberLogo(previous?.logo);
+      rememberLogo(previousLogo);
       await attach(playable);
       session.exportState = 'Video stays on this device.';
     } catch (error) {
@@ -260,14 +275,15 @@
 
   async function uploadLogo(file: File | null) {
     if (!file) return;
+    const { createId, nowIso } = await import('#lib/document/id.js');
+    const { putAsset } = await import('#lib/persist/projects.js');
+    const id = session.doc.video?.logoAssetId || createId('ast');
+    await putAsset({ id, blob: file, type: file.type || 'image/png', createdAt: nowIso() });
+    if (session.doc.video?.logoAssetId !== id) session.setVideo('logoAssetId', id);
     const previous = await db.clips.get(session.doc.id);
-    await db.clips.put({
-      projectId: session.doc.id,
-      blob: previous?.blob ?? new Blob(),
-      type: previous?.type ?? '',
-      duration: previous?.duration ?? 0,
-      logo: file
-    });
+    if (previous) {
+      await db.clips.put({ ...previous, logo: file });
+    }
     rememberLogo(file);
   }
 
@@ -462,7 +478,11 @@
         await playUrl(deviceVideoUrl(clip.localPath));
       } else if (clip?.blob?.size) void attach(clip.blob);
       else paint();
-      rememberLogo(clip?.logo);
+      if (clip?.logo) rememberLogo(clip.logo);
+      else if (session.doc.video?.logoAssetId) {
+        const asset = await db.assets.get(session.doc.video.logoAssetId);
+        rememberLogo(asset?.blob);
+      }
     });
     return () => {
       cancelAnimationFrame(raf);
