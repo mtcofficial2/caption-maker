@@ -5,7 +5,7 @@
  */
 export const authProviders = {
   magicLink: true,
-  google: false
+  google: true
 } as const;
 
 export type OAuthProviderName = 'google';

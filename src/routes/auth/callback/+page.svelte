@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { account } from '#lib/account/account.svelte.js';
+  import { friendlyGoogleError } from '#lib/account/google.js';
 
   let stalled = $state(false);
   let linkError = $state('');
@@ -14,7 +15,8 @@
   onMount(() => {
     const query = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    linkError = query.get('error_description') || hash.get('error_description') || query.get('error') || hash.get('error') || '';
+    const raw = query.get('error_description') || hash.get('error_description') || query.get('error') || hash.get('error') || '';
+    linkError = raw ? friendlyGoogleError(raw) : '';
     const timer = setTimeout(() => {
       stalled = true;
     }, 8000);

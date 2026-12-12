@@ -18,6 +18,7 @@
   let playing = $state(false);
   let busy = $state(false);
   let progress = $state(0);
+  let exported = $state(false);
   let objectUrl = '';
   let abort: AbortController | null = null;
   let raf = 0;
@@ -419,6 +420,7 @@
       return;
     }
     busy = true;
+    exported = false;
     progress = 0;
     abort = new AbortController();
     session.exportState = 'Preparing the video…';
@@ -447,6 +449,9 @@
         URL.revokeObjectURL(url);
       }
       session.exportState = result.note;
+      exported = true;
+      const { tap } = await import('#lib/motion/motion.js');
+      void tap('success');
     } catch (error) {
       if (isStaleModuleError(error)) {
         session.exportState = reloadOnceForStaleModule(error) === 'reload' ? 'Updating the app…' : 'This page is out of date. Refresh it, then download again.';
@@ -665,6 +670,8 @@
     {#if busy}
       <progress class="video-progress" value={progress} max="1">{Math.round(progress * 100)}%</progress>
       <button type="button" class="ghost" onclick={cancel}>Cancel</button>
+    {:else if exported}
+      <p class="export-done" role="status">Video ready</p>
     {/if}
   </div>
   <p class="preview-note">

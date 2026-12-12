@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { STARTERS, createDocument, projectFromTemplate } from '#lib/catalog/starters.js';
+import { tap } from '#lib/motion/motion.js';
 import { projectFromVideoTemplate, templateSummary } from '#lib/video/template.js';
   import type { DesignDocument, UserTemplate } from '#lib/document/types.js';
   import Confirm from '#lib/components/Confirm.svelte';
@@ -132,6 +133,7 @@ import { projectFromVideoTemplate, templateSummary } from '#lib/video/template.j
   }
 
   function openTab(next: typeof tab) {
+    void tap('light');
     if (next === 'studio') {
       if (continueProject) void goto(`${resolve('/edit')}?id=${encodeURIComponent(continueProject.id)}`);
       else tab = 'home';
@@ -246,6 +248,7 @@ import { projectFromVideoTemplate, templateSummary } from '#lib/video/template.j
   {/if}
 
   <nav class="app-tabs" aria-label="Sections">
+    <span class="tab-pill" style:--tab={tab === 'home' ? 0 : tab === 'studio' ? 1 : tab === 'designs' ? 2 : 3} aria-hidden="true"></span>
     <button type="button" class:on={tab === 'home'} onclick={() => openTab('home')}>Home</button>
     <button type="button" class:on={tab === 'studio'} onclick={() => openTab('studio')}>Studio</button>
     <button type="button" class:on={tab === 'designs'} onclick={() => openTab('designs')}>Designs</button>

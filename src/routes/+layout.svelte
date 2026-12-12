@@ -3,6 +3,7 @@
   import { page, updated } from '$app/state';
   import { onMount } from 'svelte';
   import { registerSW } from 'virtual:pwa-register';
+  import { fade } from 'svelte/transition';
   import { account } from '#lib/account/account.svelte.js';
   import Account from '#lib/components/Account.svelte';
   import { installConsole } from '#lib/log.js';
@@ -126,4 +127,8 @@
   </div>
 {/if}
 
-{@render children()}
+{#key page.url.pathname}
+  <div class="view-pane" in:fade={{ duration: 220 }}>
+    {@render children()}
+  </div>
+{/key}

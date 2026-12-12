@@ -16,6 +16,7 @@
   import { importLegacyTemplates } from '#lib/persist/legacy.js';
 import { getProject, listTemplates, putAsset, saveVideoTemplate } from '#lib/persist/projects.js';
 import type { UserTemplate } from '#lib/document/types.js';
+import { sheetDrag, tap } from '#lib/motion/motion.js';
 import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.js';
 
   let session = $state<EditorSession | null>(null);
@@ -185,6 +186,7 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
       await session.flush();
       await refreshTemplates();
       saveDialog?.close();
+      void tap('medium');
       showToast(`“${saved.name}” saved. Use it on any other video.`);
     } catch (error) {
       session.notice = storageMessage(error);
@@ -201,6 +203,7 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
   async function chooseTemplate(template: UserTemplate) {
     if (!session) return;
     session.applyVideoTemplate(template.document, template.id);
+    void tap('medium');
     await appliedTemplate(template);
     await session.flush();
     pickerDialog?.close();
@@ -212,6 +215,7 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
 
   function openSettings() {
     settingsOpen = true;
+    void tap('light');
     settingsDialog?.showModal();
   }
 
@@ -342,6 +346,7 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
   <dialog
     id="settings-panel"
     class="settings-drawer"
+    use:sheetDrag
     bind:this={settingsDialog}
     aria-labelledby="settings-title"
     onclose={onSettingsClose}
@@ -364,7 +369,8 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
 
 <Confirm bind:this={confirmBox} />
 
-<dialog bind:this={saveDialog} aria-labelledby="save-template-title">
+<dialog bind:this={saveDialog} class="sheet" use:sheetDrag aria-labelledby="save-template-title">
+  <span class="sheet-handle" aria-hidden="true"></span>
   <form
     method="dialog"
     onsubmit={(event) => {
@@ -390,7 +396,8 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
   </form>
 </dialog>
 
-<dialog bind:this={pickerDialog} aria-labelledby="template-picker-title">
+<dialog bind:this={pickerDialog} class="sheet" use:sheetDrag aria-labelledby="template-picker-title">
+  <span class="sheet-handle" aria-hidden="true"></span>
   <h2 id="template-picker-title">Templates</h2>
   <p>Apply a saved look. This video and its trim stay as they are.</p>
   {#if videoTemplates.length}

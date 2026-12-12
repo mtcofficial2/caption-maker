@@ -2,7 +2,7 @@ import { friendlyAuth, hasSavedConfig, isEmail, loadConfig, parseAccountConfig, 
 import { onNudge } from '#lib/account/nudge.js';
 import type { OAuthProviderName } from '#lib/account/providers.js';
 import { authProviders } from '#lib/account/providers.js';
-import { authRedirectUrl } from '#lib/account/redirect.js';
+import { friendlyGoogleError, googleAuthRedirect } from '#lib/account/google.js';
 import { Capacitor } from '@capacitor/core';
 import { accountClient, resetAccountClient, syncAccount } from '#lib/account/sync.js';
 import { hydratePreferences } from '#lib/persist/preferences.js';
@@ -38,9 +38,19 @@ class AccountModel {
     }
     if (Capacitor.isNativePlatform()) {
       void import('#lib/native/auth.js').then(async ({ installAuthHandoff, consumeAuthUrl }) => {
-        installAuthHandoff();
+        installAuthHandoff((result) => {
+          if (result.message) this.message = result.message;
+        });
         const pending = await consumeAuthUrl();
-        if (pending) window.location.replace(pending);
+        if (pending) {
+          const { completeAuthLink } = await import('#lib/native/auth.js');
+          const result = await completeAuthLink(pending);
+          if (result.message) this.message = result.message;
+        }
+      });
+      void import('@capacitor/status-bar').then(async ({ StatusBar, Style }) => {
+        await StatusBar.setStyle({ style: Style.Dark });
+        await StatusBar.setBackgroundColor({ color: '#0e1015' }).catch(() => undefined);
       });
     }
     const { data } = client.auth.onAuthStateChange((event, session) => {
@@ -86,7 +96,7 @@ class AccountModel {
     const { error } = await client.auth.signInWithOtp({
       email: email.trim(),
       options: {
-        emailRedirectTo: authRedirectUrl(window.location.href, Capacitor.isNativePlatform()),
+        emailRedirectTo: googleAuthRedirect(window.location.href, Capacitor.isNativePlatform()),
         shouldCreateUser: true
       }
     });
@@ -113,15 +123,19 @@ class AccountModel {
     const native = Capacitor.isNativePlatform();
     const { data, error } = await client.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: authRedirectUrl(window.location.href, native), skipBrowserRedirect: native }
+      options: {
+        redirectTo: googleAuthRedirect(window.location.href, native),
+        skipBrowserRedirect: native,
+        queryParams: { prompt: 'select_account' }
+      }
     });
     if (error) {
-      this.message = friendlyAuth(error.message);
+      this.message = friendlyGoogleError(error.message);
       return;
     }
     if (native && data?.url) {
-      const { openExternal } = await import('#lib/native/auth.js');
-      await openExternal(data.url);
+      const { openAuthBrowser } = await import('#lib/native/auth.js');
+      await openAuthBrowser(data.url);
     }
   }
 
