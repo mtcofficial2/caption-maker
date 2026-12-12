@@ -21,6 +21,16 @@
   let progress = $state(0);
   let exported = $state(false);
   let soundOn = $state(true);
+  let playhead = $state(0);
+  let mediaInput = $state<HTMLInputElement | null>(null);
+  let logoInput = $state<HTMLInputElement | null>(null);
+
+  function shortClock(seconds: number) {
+    const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+    const minutes = Math.floor(safe / 60);
+    const rest = Math.floor(safe % 60);
+    return `${minutes}:${String(rest).padStart(2, '0')}`;
+  }
   let objectUrl = '';
   let abort: AbortController | null = null;
   let raf = 0;
@@ -39,7 +49,6 @@
   const outputSize = $derived(videoOutputSize(session.doc.canvas.aspectRatio ?? '9/16'));
   const duration = $derived(video?.duration && Number.isFinite(video.duration) ? video.duration : session.doc.video?.sourceDuration || 0);
   const selection = $derived(clampTrim(session.doc.video?.trimStart ?? 0, session.doc.video?.trimEnd ?? 0, duration));
-  const span = $derived(Math.max(0.1, selection.end - selection.start));
   const topGuide = $derived(
     (headerBottom(outputSize.width, outputSize.height, session.doc.video?.frame ?? 'newsroom') / outputSize.height) * 100
   );
@@ -51,8 +60,8 @@
     const { width, height } = outputSize;
     const stacked = window.matchMedia('(max-width: 860px)').matches;
     const viewportH = document.documentElement.clientHeight;
-    const maxH = Math.max(220, stacked ? Math.min(viewportH * 0.58, viewportH - 280) : Math.min(viewportH * 0.68, viewportH - 240));
-    const maxW = Math.max(160, studio.clientWidth - 48);
+    const maxH = Math.max(180, stacked ? Math.min(viewportH * 0.38, 420) : Math.min(viewportH * 0.52, 560));
+    const maxW = Math.max(140, studio.clientWidth - (stacked ? 80 : 120));
     let display = maxH * (width / height);
     if (display > maxW) display = maxW;
     fitted = `${Math.round(display)}px`;
@@ -248,6 +257,15 @@
     return (await db.assets.get(id))?.blob;
   }
 
+  export function pickMedia() {
+    if (nativeApp) void pickNative();
+    else mediaInput?.click();
+  }
+
+  export function pickLogo() {
+    logoInput?.click();
+  }
+
   export async function setLogo(blob: Blob | null) {
     rememberLogo(blob ?? undefined);
     const clip = await db.clips.get(session.doc.id);
@@ -308,36 +326,6 @@
   function toggleSound() {
     soundOn = nextSound(soundOn);
     if (video) hear(video);
-  }
-
-  function playSelection() {
-    if (!video?.src) return;
-    video.loop = false;
-    const end = selection.end;
-    const begin = () => {
-      if (video) hear(video);
-      void video?.play();
-      const watch = () => {
-        if (!video) return;
-        if (video.currentTime >= end - 0.04) {
-          video.pause();
-          video.loop = true;
-          return;
-        }
-        requestAnimationFrame(watch);
-      };
-      requestAnimationFrame(watch);
-    };
-    video.addEventListener('seeked', begin, { once: true });
-    video.currentTime = selection.start;
-  }
-
-  function nudge(edge: 'start' | 'end', delta: number) {
-    const start = session.doc.video?.trimStart ?? 0;
-    const storedEnd = session.doc.video?.trimEnd ?? 0;
-    const end = storedEnd > 0 ? storedEnd : duration;
-    if (edge === 'start') session.setVideo('trimStart', Math.max(0, Math.min(start + delta, end - 0.1)));
-    else session.setVideo('trimEnd', Math.max(start + 0.1, Math.min(duration || end, end + delta)));
   }
 
   function timeFromPointer(event: PointerEvent, track: HTMLElement) {
@@ -541,8 +529,14 @@
       playsinline
       loop
       onloadedmetadata={() => {
-        if (video) session.setVideo('sourceDuration', Number.isFinite(video.duration) ? video.duration : 0);
+        if (video) {
+          session.setVideo('sourceDuration', Number.isFinite(video.duration) ? video.duration : 0);
+          playhead = video.currentTime;
+        }
         paint();
+      }}
+      ontimeupdate={() => {
+        if (video) playhead = video.currentTime;
       }}
       onplay={() => {
         playing = true;
@@ -596,11 +590,27 @@
       </div>
     </div>
   </div>
-  <div class="trimmer" aria-label="Trim">
-    <div class="trim-readout">
-      <span>{formatClock(selection.start)}</span>
-      <span>{formatClock(span)} selected</span>
-      <span>{formatClock(selection.end)}</span>
+  <div class="play-dock" aria-label="Playback">
+    <div class="play-row">
+      <button type="button" class="dock-btn" onclick={toggle} disabled={!hasClip} aria-label={playing ? 'Pause' : 'Play'}>
+        {#if playing}
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
+        {:else}
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>
+        {/if}
+      </button>
+      <button
+        type="button"
+        class="dock-btn sound-btn"
+        aria-pressed={soundOn}
+        aria-label={soundOn ? 'Mute preview' : 'Turn sound on'}
+        onclick={toggleSound}
+        disabled={!hasClip}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a3.5 3.5 0 0 0-2-3.15v6.3A3.5 3.5 0 0 0 15.5 12z"/></svg>
+        {soundOn ? 'Sound' : 'Muted'}
+      </button>
+      <span class="play-time">{shortClock(playhead)} / {shortClock(duration)}</span>
     </div>
     <div class="trim-track">
       {#if frames.length}
@@ -630,68 +640,35 @@
         onpointerdown={(event) => onHandle('end', event)}
       ></button>
     </div>
-    <div class="trim-actions">
-      <button type="button" class="ghost" onclick={() => nudge('start', -0.1)} aria-label="Start earlier">Start −</button>
-      <button type="button" class="ghost" onclick={() => nudge('start', 0.1)} aria-label="Start later">Start +</button>
-      <button type="button" class="ghost" onclick={playSelection} disabled={!hasClip}>Play selection</button>
-      <button type="button" class="ghost" onclick={() => nudge('end', -0.1)} aria-label="End earlier">End −</button>
-      <button type="button" class="ghost" onclick={() => nudge('end', 0.1)} aria-label="End later">End +</button>
-    </div>
-    <p class="hint">
-      {#if selection.limited}
-        This selection is longer than {formatClock(MAX_EXPORT_SECONDS)}. Export keeps the first {formatClock(MAX_EXPORT_SECONDS)}.
-      {:else}
-        Drag the handles to choose the part that exports. The caption can be dragged on the picture.
-      {/if}
-    </p>
-  </div>
-  <div class="video-tools">
-    {#if nativeApp}
-      <button type="button" class="file-btn" onclick={() => void pickNative()}>{hasClip ? 'Replace video' : 'Upload video'}</button>
-    {:else}
-      <label class="file-btn">
-        {hasClip ? 'Replace video' : 'Upload video'}
-        <input
-          type="file"
-          accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
-          hidden
-          onchange={(event) => {
-            void upload(event.currentTarget.files?.[0] ?? null);
-            event.currentTarget.value = '';
-          }}
-        />
-      </label>
+    {#if selection.limited}
+      <p class="hint">Export keeps the first {formatClock(MAX_EXPORT_SECONDS)}.</p>
     {/if}
-    <label class="file-btn">
-      Logo
-      <input
-        type="file"
-        accept="image/*"
-        hidden
-        onchange={(event) => {
-          void uploadLogo(event.currentTarget.files?.[0] ?? null);
-          event.currentTarget.value = '';
-        }}
-      />
-    </label>
-    <button type="button" class="ghost" onclick={toggle} disabled={!hasClip}>{playing ? 'Pause' : 'Play'}</button>
-    <button
-      type="button"
-      class="ghost"
-      aria-pressed={soundOn}
-      aria-label={soundOn ? 'Mute preview' : 'Turn sound on'}
-      onclick={toggleSound}
-      disabled={!hasClip}
-    >{soundOn ? 'Sound on' : 'Muted'}</button>
     {#if busy}
       <progress class="video-progress" value={progress} max="1">{Math.round(progress * 100)}%</progress>
       <button type="button" class="ghost" onclick={cancel}>Cancel</button>
     {:else if exported}
       <p class="export-done" role="status">Video ready</p>
     {/if}
+    <input
+      bind:this={mediaInput}
+      type="file"
+      accept="video/*,.mp4,.mov,.m4v,.webm,.mkv"
+      hidden
+      onchange={(event) => {
+        void upload(event.currentTarget.files?.[0] ?? null);
+        event.currentTarget.value = '';
+      }}
+    />
+    <input
+      bind:this={logoInput}
+      type="file"
+      accept="image/*"
+      hidden
+      onchange={(event) => {
+        void uploadLogo(event.currentTarget.files?.[0] ?? null);
+        event.currentTarget.value = '';
+      }}
+    />
   </div>
-  <p class="preview-note">
-    <span class="hint">Drag the caption anywhere. Pinch it, or use Caption width in Settings, to scale it.</span>
-  </p>
   {@render children?.()}
 </section>

@@ -23,7 +23,12 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
   let templates = $state<UserTemplate[]>([]);
   let problem = $state('');
   let confirmBox = $state<Confirm | null>(null);
-  let stage = $state<{ download: () => void | Promise<void>; setLogo?: (blob: Blob | null) => Promise<void> } | null>(null);
+  let stage = $state<{
+    download: () => void | Promise<void>;
+    setLogo?: (blob: Blob | null) => Promise<void>;
+    pickMedia?: () => void;
+    pickLogo?: () => void;
+  } | null>(null);
   let settingsDialog = $state<HTMLDialogElement | null>(null);
   let settingsButton = $state<HTMLButtonElement | null>(null);
   let settingsOpen = $state(false);
@@ -210,7 +215,13 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
   }
 
   function openTemplatePicker() {
+    void tap('light');
     pickerDialog?.showModal();
+  }
+
+  function openMedia() {
+    void tap('light');
+    stage?.pickMedia?.();
   }
 
   function openSettings() {
@@ -264,71 +275,54 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
     <p><a href={resolve('/')}>Back to the start</a></p>
   </main>
 {:else if session}
-  <main class="editor" id="main">
+  <main class="editor pro-editor" id="main">
+    <header class="editor-bar">
+      <a class="back" href={resolve('/')} aria-label="Back">←</a>
+      <h1 class="editor-title">{session.doc.name || 'Untitled'}</h1>
+      <button type="button" class="primary editor-export" id="download" onclick={() => stage?.download()}>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 3v10.2l3.3-3.3 1.4 1.4L12 16.9 7.3 11.3l1.4-1.4 3.3 3.3V3h2zM5 19h14v2H5z"/></svg>
+        Export
+      </button>
+    </header>
     <div class="studio">
       {#snippet desk()}
-        <div class="headline-field">
+        <div class="headline-bar">
           <label for="headline">Headline</label>
-          <textarea
-            id="headline"
-            bind:this={headlineBox}
-            rows="2"
-            maxlength="2000"
-            placeholder="Type the headline"
-            value={session ? blockText(session.doc, 'headline') : ''}
-            oninput={(event) => {
-              session?.setText('headline', event.currentTarget.value);
-              event.currentTarget.style.height = 'auto';
-              event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
-            }}
-          ></textarea>
-        </div>
-        <div class="stage-actions" role="toolbar" aria-label="Design file">
-          <button
-            type="button"
-            class="ghost settings-launch"
-            bind:this={settingsButton}
-            aria-haspopup="dialog"
-            aria-expanded={settingsOpen}
-            aria-controls="settings-panel"
-            onclick={openSettings}
-          >
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.14.54-1.63.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.61.22l2.39-.96c.49.4 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.14-.54 1.63-.94l2.39.96c.22.09.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"
-              />
-            </svg>
-            Settings
-          </button>
-          {#if session?.doc.kind === 'video'}
-            <button type="button" class="ghost" onclick={openSaveTemplate}>Save as template</button>
-            <button type="button" class="ghost" onclick={openTemplatePicker}>Templates</button>
-          {/if}
-          <details class="more-file">
-            <summary>More</summary>
-            <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
-            <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
-            <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
-          </details>
-          <label class="file-btn">
-            Open design
-            <input
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onchange={(event) => {
-                void importJson(event.currentTarget.files?.[0] ?? null);
-                event.currentTarget.value = '';
+          <div class="headline-wrap">
+            <textarea
+              id="headline"
+              bind:this={headlineBox}
+              rows="2"
+              maxlength="2000"
+              placeholder="Type the headline"
+              value={session ? blockText(session.doc, 'headline') : ''}
+              oninput={(event) => {
+                session?.setText('headline', event.currentTarget.value);
+                event.currentTarget.style.height = 'auto';
+                event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
               }}
-            />
-          </label>
-          <div class="download-slot">
-            <button type="button" class="primary" id="download" onclick={() => stage?.download()}>
-              {session?.doc.kind === 'video' ? 'Download Video' : 'Download PNG'}
-            </button>
+            ></textarea>
+            <svg class="pencil" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11zM20.7 7.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.5 1.5 3.8 3.8 1.5-1.5z"/></svg>
           </div>
         </div>
+        <nav class="tool-strip" aria-label="Editor tools">
+          <button type="button" class="tool-card" bind:this={settingsButton} aria-haspopup="dialog" aria-expanded={settingsOpen} aria-controls="settings-panel" onclick={openSettings}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 6h16v2H4zm2 5h12v2H6zm3 5h6v2H9z"/></svg>
+            Style & Settings
+          </button>
+          <button type="button" class="tool-card" onclick={openTemplatePicker}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>
+            Templates
+          </button>
+          <button type="button" class="tool-card" onclick={openSaveTemplate} disabled={session?.doc.kind !== 'video'}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm8 2v4h4"/></svg>
+            Save as Template
+          </button>
+          <button type="button" class="tool-card" onclick={openMedia}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 6h16v12H4zm2 2v8h12V8zm2 1.5h3V12H8z"/></svg>
+            Media
+          </button>
+        </nav>
         <p class="hint export-note" aria-live="polite">{session?.exportState ?? ''}</p>
         {#if toast}<p class="toast" role="status">{toast}</p>{/if}
       {/snippet}
@@ -361,6 +355,26 @@ import { captureVideoTemplate, defaultTemplateName } from '#lib/video/template.j
     </header>
     <div class="settings-scroll" use:blockAccidentalAdjust>
       <Inspector {session} {templates} onchange={refreshTemplates} {ask} onsavevideo={openSaveTemplate} onapplied={(template) => void appliedTemplate(template)} />
+      <div class="file-quiet">
+        <button type="button" class="ghost" onclick={resetDesign}>Reset</button>
+        <button type="button" class="ghost" onclick={() => session?.setText('headline', '')}>Clear headline</button>
+        <button type="button" class="ghost" onclick={downloadJson}>Download design</button>
+        <label class="file-btn">
+          Open design
+          <input
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onchange={(event) => {
+              void importJson(event.currentTarget.files?.[0] ?? null);
+              event.currentTarget.value = '';
+            }}
+          />
+        </label>
+        {#if session.doc.kind === 'video'}
+          <button type="button" class="ghost" onclick={() => stage?.pickLogo?.()}>Replace logo</button>
+        {/if}
+      </div>
     </div>
   </dialog>
 {:else}

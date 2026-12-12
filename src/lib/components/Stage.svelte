@@ -144,6 +144,31 @@
     }
   }
 
+  let photoInput = $state<HTMLInputElement | null>(null);
+
+  export function pickMedia() {
+    photoInput?.click();
+  }
+
+  async function addPhoto(file: File | null) {
+    if (!file) return;
+    const { createId, nowIso } = await import('#lib/document/id.js');
+    const { putAsset } = await import('#lib/persist/projects.js');
+    const { storageMessage } = await import('#lib/persist/db.js');
+    if (!file.type.startsWith('image/')) {
+      session.notice = 'Choose an image file.';
+      return;
+    }
+    try {
+      const id = createId('ast');
+      await putAsset({ id, blob: file, type: file.type || 'image/*', createdAt: nowIso() });
+      session.setAsset(id);
+      session.notice = 'Photo added.';
+    } catch (error) {
+      session.notice = storageMessage(error);
+    }
+  }
+
   export async function download() {
     if (!canvas) return;
     session.exportState = 'Preparing the PNG…';
@@ -210,5 +235,15 @@
       <span class="hint">{session.doc.canvas.aspectRatio} · matches the download</span>
     {/if}
   </p>
+  <input
+    bind:this={photoInput}
+    type="file"
+    accept="image/*"
+    hidden
+    onchange={(event) => {
+      void addPhoto(event.currentTarget.files?.[0] ?? null);
+      event.currentTarget.value = '';
+    }}
+  />
   {@render children?.()}
 </section>

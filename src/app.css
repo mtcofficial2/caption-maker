@@ -239,6 +239,7 @@ a { color: var(--accent-text); text-underline-offset: 3px; }
 }
 .brand p { display: none; }
 .editing .brand h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.site-header.editing { display: none; }
 .header-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pill {
   position: relative;
@@ -945,7 +946,144 @@ button.file-btn { color: inherit; font-family: inherit; }
   font-size: 1.4rem;
   line-height: 1;
   padding: 4px 8px 4px 0;
+  flex: none;
 }
+.pro-editor {
+  width: min(480px, 100%);
+  margin: 0 auto;
+  padding: 0;
+  gap: 0;
+  background: #0e1015;
+  min-height: 100dvh;
+}
+.editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  background: #0e1015;
+  border-bottom: 1px solid var(--line);
+}
+.editor-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 680;
+  line-height: 1.25;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.editor-export {
+  flex: 0 0 auto;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+.pro-editor .studio { position: static; overflow: visible; }
+.pro-editor .stage { min-height: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.pro-editor .stage-head, .pro-editor .preview-note { display: none; }
+.pro-editor .checker.frame, .pro-editor .checker {
+  width: 100%;
+  background: #0e1015;
+  border: 0;
+  padding: 18px 32px 14px;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+.play-dock {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 8px;
+  border-top: 1px solid var(--line);
+}
+.play-row { display: flex; align-items: center; gap: 8px; }
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #16181d;
+  color: var(--ink);
+}
+.sound-btn { padding: 0 14px; }
+.play-time {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+}
+.pro-editor .trim-track { margin: 0; height: 48px; }
+.pro-editor .trim-handle { width: 12px; border-radius: 4px; background: #2563eb; }
+.pro-editor .trim-window { border: 2px solid #2563eb; }
+.headline-bar {
+  padding: 12px 14px 4px;
+  border-top: 1px solid var(--line);
+}
+.headline-bar label {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.headline-wrap { position: relative; }
+.headline-wrap textarea { padding-right: 40px; min-height: 52px; }
+.pencil {
+  position: absolute;
+  right: 12px;
+  top: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.tool-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #16181d;
+  color: var(--ink);
+  font-size: 0.68rem;
+  line-height: 1.15;
+  text-align: center;
+}
+.tool-card:disabled { opacity: 0.45; }
+.file-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px 20px;
+}
+.pro-editor .export-note { padding: 0 14px 8px; }
 .format-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 28px; }
 .format-card {
   position: relative;
@@ -1297,6 +1435,7 @@ button.account-mark { width: 36px; padding: 0; border-radius: 50%; }
   .choice-grid, .editor { grid-template-columns: 1fr; }
   .editor .stage-head, .editor .preview-note { display: none; }
   .editor { width: min(1360px, calc(100vw - 16px)); padding: 12px 12px calc(108px + env(safe-area-inset-bottom)); gap: 12px; }
+  .pro-editor { width: 100%; padding: 0; gap: 0; }
   .studio { position: static; }
   .stage { min-height: 0; }
   dialog.settings-drawer {
@@ -1333,6 +1472,11 @@ button.account-mark { width: 36px; padding: 0; border-radius: 50%; }
     min-height: 48px;
     border-radius: var(--radius-md);
     box-shadow: none;
+  }
+  #download.editor-export {
+    width: auto;
+    min-height: 40px;
+    border-radius: 12px;
   }
   html { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   dialog { padding: 18px; }
