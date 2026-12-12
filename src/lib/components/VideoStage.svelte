@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import { ensureFonts } from '#lib/catalog/fonts.js';
+  import { applyPreviewAudio, nextSound } from '#lib/video/preview-audio.js';
   import SocialMark from '#lib/components/SocialMark.svelte';
   import type { EditorSession } from '#lib/editor/session.svelte.js';
   import { db } from '#lib/persist/db.js';
@@ -19,6 +20,7 @@
   let busy = $state(false);
   let progress = $state(0);
   let exported = $state(false);
+  let soundOn = $state(true);
   let objectUrl = '';
   let abort: AbortController | null = null;
   let raf = 0;
@@ -105,20 +107,32 @@
     img.src = logoUrl;
   }
 
+  function hear(element: HTMLVideoElement) {
+    applyPreviewAudio(element, soundOn);
+  }
+
+  async function startPlayback(element: HTMLVideoElement) {
+    hear(element);
+    element.loop = true;
+    try {
+      await element.play();
+      playing = true;
+      loop();
+      return true;
+    } catch {
+      playing = false;
+      paint();
+      return false;
+    }
+  }
+
   async function attach(blob: Blob) {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = URL.createObjectURL(blob);
     hasClip = true;
     if (!video) return;
     video.src = objectUrl;
-    try {
-      await video.play();
-      playing = true;
-      loop();
-    } catch {
-      playing = false;
-      paint();
-    }
+    await startPlayback(video);
     void buildStrip(blob);
   }
 
@@ -188,14 +202,7 @@
       element.src = url;
     }).then(async (ok) => {
       if (!ok || !video) return false;
-      try {
-        await video.play();
-        playing = true;
-        loop();
-      } catch {
-        playing = false;
-        paint();
-      }
+      await startPlayback(video);
       return true;
     });
   }
@@ -290,16 +297,17 @@
 
   function toggle() {
     if (!video?.src) return;
-    if (video.paused) {
-      video.loop = true;
-      void video.play();
-      playing = true;
-      loop();
-    } else {
+    if (video.paused) void startPlayback(video);
+    else {
       video.pause();
       playing = false;
       paint();
     }
+  }
+
+  function toggleSound() {
+    soundOn = nextSound(soundOn);
+    if (video) hear(video);
   }
 
   function playSelection() {
@@ -307,6 +315,7 @@
     video.loop = false;
     const end = selection.end;
     const begin = () => {
+      if (video) hear(video);
       void video?.play();
       const watch = () => {
         if (!video) return;
@@ -530,7 +539,6 @@
       bind:this={video}
       class="video-source"
       playsinline
-      muted
       loop
       onloadedmetadata={() => {
         if (video) session.setVideo('sourceDuration', Number.isFinite(video.duration) ? video.duration : 0);
@@ -667,6 +675,14 @@
       />
     </label>
     <button type="button" class="ghost" onclick={toggle} disabled={!hasClip}>{playing ? 'Pause' : 'Play'}</button>
+    <button
+      type="button"
+      class="ghost"
+      aria-pressed={soundOn}
+      aria-label={soundOn ? 'Mute preview' : 'Turn sound on'}
+      onclick={toggleSound}
+      disabled={!hasClip}
+    >{soundOn ? 'Sound on' : 'Muted'}</button>
     {#if busy}
       <progress class="video-progress" value={progress} max="1">{Math.round(progress * 100)}%</progress>
       <button type="button" class="ghost" onclick={cancel}>Cancel</button>

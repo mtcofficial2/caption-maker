@@ -162,7 +162,7 @@ function seek(video: HTMLVideoElement, time: number) {
 
 async function loadVideo(file: Blob) {
   const video = document.createElement('video');
-  video.muted = true;
+  video.muted = true; // Hidden decoder only. The export copies the source audio track separately.
   video.playsInline = true;
   video.preload = 'auto';
   video.setAttribute('style', 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none');
